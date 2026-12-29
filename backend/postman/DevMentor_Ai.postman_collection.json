@@ -4505,6 +4505,106 @@
       ]
     },
     {
+      "name": "07 - Study Plan APIs",
+      "description": "An AI agent reads the user's documents, flashcard progress and quiz scores, then creates a daily study plan and saves its tasks. Works without learning data too, but the plan is more personal after the Documents, Flashcards and Quizzes folders.",
+      "item": [
+        {
+          "name": "Generate Study Plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Study plan generated successfully\");",
+                  "  pm.expect(body._data).to.have.all.keys(\"plan\", \"tasks\");",
+                  "});",
+                  "const { plan, tasks } = body._data;",
+                  "pm.test(\"Plan has the expected fields\", () => {",
+                  "  pm.expect(plan).to.have.all.keys(\"goal\", \"durationDays\", \"hoursPerDay\", \"summary\", \"startDate\", \"endDate\", \"days\");",
+                  "  pm.expect(plan.goal).to.not.be.empty;",
+                  "  pm.expect(plan.summary).to.not.be.empty;",
+                  "  pm.expect(plan.hoursPerDay).to.eql(2);",
+                  "});",
+                  "pm.test(\"Plan covers seven days in a row\", () => {",
+                  "  pm.expect(plan.durationDays).to.eql(7);",
+                  "  pm.expect(plan.days).to.have.lengthOf(7);",
+                  "  plan.days.forEach((day, i) => {",
+                  "    const date = new Date(Date.parse(plan.startDate) + i * 24 * 60 * 60 * 1000);",
+                  "    pm.expect(day.day).to.eql(i + 1);",
+                  "    pm.expect(day.date).to.eql(date.toISOString().slice(0, 10));",
+                  "    pm.expect(day.tasks).to.not.be.empty;",
+                  "  });",
+                  "  pm.expect(plan.endDate).to.eql(plan.days[6].date);",
+                  "});",
+                  "pm.test(\"Saved tasks are pending and match the plan\", () => {",
+                  "  tasks.forEach((task) => {",
+                  "    pm.expect(task).to.have.all.keys(\"_id\", \"user\", \"title\", \"description\", \"dueDate\", \"status\", \"createdAt\", \"updatedAt\");",
+                  "    pm.expect(task.title).to.not.be.empty;",
+                  "    pm.expect(task.status).to.eql(\"pending\");",
+                  "  });",
+                  "  plan.days.forEach((day) => {",
+                  "    const titles = tasks.filter((task) => task.dueDate.startsWith(day.date)).map((task) => task.title);",
+                  "    pm.expect(titles).to.eql(day.tasks);",
+                  "  });",
+                  "  pm.expect(tasks).to.have.lengthOf(plan.days.reduce((total, day) => total + day.tasks.length, 0));",
+                  "});",
+                  "pm.test(\"Every task has a duration and no day exceeds the daily study time\", () => {",
+                  "  const minutesPerDay = {};",
+                  "  tasks.forEach((task) => {",
+                  "    const match = task.description.match(/\\(Duration: (\\d+) minutes\\)$/);",
+                  "    pm.expect(match, `Duration of \"${task.title}\"`).to.not.be.null;",
+                  "    const minutes = Number(match[1]);",
+                  "    pm.expect(minutes).to.be.above(0);",
+                  "    minutesPerDay[task.dueDate] = (minutesPerDay[task.dueDate] || 0) + minutes;",
+                  "  });",
+                  "  Object.values(minutesPerDay).forEach((minutes) => {",
+                  "    pm.expect(minutes).to.be.at.most(plan.hoursPerDay * 60);",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Create a 7-day React interview preparation plan. I can study 2 hours daily.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/study-plans/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "study-plans",
+                "generate"
+              ]
+            },
+            "description": "- `message`: required, at most 1000 characters. Say what to learn, for how many days (at most 30) and how long per day.\n\nTakes about 10 to 20 seconds. Every call saves new tasks. Shares the limit of 30 AI calls per 15 minutes per user."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Delete & Logout",
       "item": [
         {
