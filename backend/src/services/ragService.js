@@ -1,5 +1,6 @@
 import Document from "../models/Document.js";
 import DocumentChunk, { VECTOR_INDEX } from "../models/DocumentChunk.js";
+import ApiError from "../utils/ApiError.js";
 import { embedQuestion } from "./embeddingService.js";
 
 const CHUNKS_PER_QUESTION = 6;
@@ -49,6 +50,17 @@ export const findSources = async ({ userId, documentId, question }) => {
       page: chunk.page,
       text: chunk.text,
     }));
+};
+
+export const getDocumentText = async ({ userId, documentId }) => {
+  const document = await Document.findOne({ _id: documentId, user: userId });
+  if (!document) throw new ApiError(404, "Document not found");
+
+  const chunks = await DocumentChunk.find({
+    user: userId,
+    document: documentId,
+  }).sort("index");
+  return { document, text: chunks.map((chunk) => chunk.text).join("\n\n") };
 };
 
 export const buildPrompt = (question, sources) => {

@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "f380f344-11ba-4bfe-ac91-dd7d3ad7f008",
     "name": "DevMentor_Ai",
-    "description": "Auth, documents and RAG chat.\n\nStart the backend, then run the folders in order. IDs, the test email and tokens are saved automatically in collection variables.\n\nLogin uses an httpOnly `token` cookie, not a Bearer token. Postman handles the cookie by itself.\n\nSuccess: `{ \"_status\": true, \"message\": \"...\", \"_data\": {} }`\n\nError: `{ \"_status\": false, \"message\": \"...\" }`",
+    "description": "Auth, documents, RAG chat, flashcards and quizzes.\n\nStart the backend, then run the folders in order. IDs, the test email and tokens are saved automatically in collection variables.\n\nLogin uses an httpOnly `token` cookie, not a Bearer token. Postman handles the cookie by itself.\n\nSuccess: `{ \"_status\": true, \"message\": \"...\", \"_data\": {} }`\n\nError: `{ \"_status\": false, \"message\": \"...\" }`",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "53959261",
     "_collection_link": "https://go.postman.co/collection/53959261-f380f344-11ba-4bfe-ac91-dd7d3ad7f008?source=collection_link"
@@ -2066,6 +2066,2445 @@
       "description": "A successful Send message is **not** normal JSON. It is a stream of JSON lines (`application/x-ndjson`):\n\n```\n{\"type\":\"text\",\"text\":\"...\"}\n{\"type\":\"done\",\"conversation\":{...},\"message\":{...}}\n```\n\nIf the AI fails after the stream has started, the last line is `{\"type\":\"error\",\"message\":\"The answer was interrupted. Please try again\"}` with status 200. Errors before that use the standard error format, including 429 and 502 from Gemini.\n\nNeeds MongoDB Atlas (vector search) and GEMINI_API_KEY."
     },
     {
+      "name": "Flashcards",
+      "description": "Generated from the text of one uploaded PDF. Run after the Documents folder.",
+      "item": [
+        {
+          "name": "Generate flashcards",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Flashcards generated successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "const cards = body._data.flashcards;",
+                  "pm.test(\"Creates 1 to 5 new flashcards for the document\", () => {",
+                  "  pm.expect(cards.length).to.be.within(1, 5);",
+                  "  cards.forEach((card) => {",
+                  "    pm.expect(card).to.have.all.keys(\"_id\", \"user\", \"document\", \"topic\", \"question\", \"answer\", \"status\", \"lastReviewedAt\", \"createdAt\", \"updatedAt\");",
+                  "    pm.expect(card.document).to.eql(pm.collectionVariables.get(\"documentId\"));",
+                  "    pm.expect(card.status).to.eql(\"new\");",
+                  "    pm.expect(card.question).to.not.be.empty;",
+                  "    pm.expect(card.answer).to.not.be.empty;",
+                  "  });",
+                  "});",
+                  "pm.test(\"Questions are unique\", () => {",
+                  "  pm.expect(new Set(cards.map((card) => card.question.toLowerCase())).size).to.eql(cards.length);",
+                  "});",
+                  "pm.collectionVariables.set(\"flashcardId\", cards[0]._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentId\": \"{{documentId}}\",\n  \"count\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards",
+                "generate"
+              ]
+            },
+            "description": "- `documentId`: required\n- `topic`: optional, at most 100 characters\n- `count`: optional, 1 to 20, default 10. Gemini may create fewer if the PDF is short."
+          },
+          "response": []
+        },
+        {
+          "name": "List flashcards",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Flashcards fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Contains the generated flashcard\", () => {",
+                  "  pm.expect(body._data.flashcards.map((card) => card._id)).to.include(pm.collectionVariables.get(\"flashcardId\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Mark flashcard as known",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Flashcard updated successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Status and review date are saved\", () => {",
+                  "  pm.expect(body._data.flashcard.status).to.eql(\"known\");",
+                  "  pm.expect(body._data.flashcard.lastReviewedAt).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"known\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards/{{flashcardId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards",
+                "{{flashcardId}}"
+              ]
+            },
+            "description": "`status`: `known` or `unknown`. Also sets `lastReviewedAt`."
+          },
+          "response": []
+        },
+        {
+          "name": "List flashcards - filter by document and status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Flashcards fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Returns only the known flashcard\", () => {",
+                  "  pm.expect(body._data.flashcards.map((card) => card._id)).to.eql([pm.collectionVariables.get(\"flashcardId\")]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards?documentId={{documentId}}&status=known",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards"
+              ],
+              "query": [
+                {
+                  "key": "documentId",
+                  "value": "{{documentId}}"
+                },
+                {
+                  "key": "status",
+                  "value": "known"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Generate - missing documentId 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"documentId is required\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards",
+                "generate"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Generate - invalid fields 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Invalid documentId. Topic must be text. Count must be at most 20\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentId\": \"abc\",\n  \"topic\": 5,\n  \"count\": 21\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards",
+                "generate"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Generate - document not found 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Document not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentId\": \"000000000000000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards",
+                "generate"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Generate - another user's document 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Document not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{otherUserToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentId\": \"{{documentId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards",
+                "generate"
+              ]
+            },
+            "description": "Sends the second user's cookie."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate - no cookie 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Please log in to continue\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentId\": \"{{documentId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards",
+                "generate"
+              ]
+            },
+            "description": "The cookie jar is turned off for this request."
+          },
+          "response": []
+        },
+        {
+          "name": "List flashcards - invalid documentId 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Invalid document\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards?documentId=abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards"
+              ],
+              "query": [
+                {
+                  "key": "documentId",
+                  "value": "abc"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List flashcards - another user sees none",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Flashcards fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"List is empty\", () => pm.expect(body._data.flashcards).to.eql([]));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{otherUserToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards"
+              ]
+            },
+            "description": "Sends the second user's cookie."
+          },
+          "response": []
+        },
+        {
+          "name": "List flashcards - no cookie 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Please log in to continue\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards"
+              ]
+            },
+            "description": "The cookie jar is turned off for this request."
+          },
+          "response": []
+        },
+        {
+          "name": "Update flashcard - invalid status 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Status must be known or unknown\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"new\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards/{{flashcardId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards",
+                "{{flashcardId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update flashcard - invalid ID 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Invalid _id\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"known\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards/not-an-id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards",
+                "not-an-id"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update flashcard - not found 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Flashcard not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"known\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards/000000000000000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards",
+                "000000000000000000000000"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update flashcard - another user 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Flashcard not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{otherUserToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"unknown\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards/{{flashcardId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards",
+                "{{flashcardId}}"
+              ]
+            },
+            "description": "Sends the second user's cookie."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete flashcard - another user 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Flashcard not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{otherUserToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards/{{flashcardId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards",
+                "{{flashcardId}}"
+              ]
+            },
+            "description": "Sends the second user's cookie."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Quizzes",
+      "description": "Generated from the text of one uploaded PDF. Correct answers and explanations are returned only after a quiz is submitted, and the score is calculated by the backend.",
+      "item": [
+        {
+          "name": "Generate quiz",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Quiz generated successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "const quiz = body._data.quiz;",
+                  "pm.test(\"Has 1 to 5 questions with 4 different options\", () => {",
+                  "  pm.expect(quiz.questions.length).to.be.within(1, 5);",
+                  "  quiz.questions.forEach((q) => {",
+                  "    pm.expect(q).to.have.all.keys(\"_id\", \"question\", \"options\");",
+                  "    pm.expect(new Set(q.options).size).to.eql(4);",
+                  "  });",
+                  "});",
+                  "pm.test(\"Questions are unique\", () => {",
+                  "  pm.expect(new Set(quiz.questions.map((q) => q.question.toLowerCase())).size).to.eql(quiz.questions.length);",
+                  "});",
+                  "pm.test(\"Correct answers and explanations are hidden\", () => {",
+                  "  pm.expect(pm.response.text()).to.not.include(\"correctIndex\");",
+                  "  pm.expect(pm.response.text()).to.not.include(\"explanation\");",
+                  "});",
+                  "pm.collectionVariables.set(\"quizId\", quiz._id);",
+                  "pm.collectionVariables.set(\"quizQuestionId\", quiz.questions[0]._id);",
+                  "const answers = quiz.questions.map((q) => ({ question: q._id, selectedIndex: null }));",
+                  "pm.collectionVariables.set(\"nullAnswers\", JSON.stringify({ answers }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentId\": \"{{documentId}}\",\n  \"count\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "generate"
+              ]
+            },
+            "description": "- `documentId`: required\n- `topic`: optional, at most 100 characters\n- `count`: optional, 1 to 15, default 5. Gemini may create fewer if the PDF is short."
+          },
+          "response": []
+        },
+        {
+          "name": "List quizzes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Quizzes fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Contains the generated quiz\", () => {",
+                  "  pm.expect(body._data.quizzes.map((quiz) => quiz._id)).to.include(pm.collectionVariables.get(\"quizId\"));",
+                  "});",
+                  "pm.test(\"Correct answers and explanations are hidden\", () => {",
+                  "  pm.expect(pm.response.text()).to.not.include(\"correctIndex\");",
+                  "  pm.expect(pm.response.text()).to.not.include(\"explanation\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get quiz by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Quiz fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Correct answers and explanations are hidden\", () => {",
+                  "  pm.expect(pm.response.text()).to.not.include(\"correctIndex\");",
+                  "  pm.expect(pm.response.text()).to.not.include(\"explanation\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Submit attempt - empty answers 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Answer at least one question\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}",
+                "attempts"
+              ]
+            },
+            "description": "Runs before the first valid attempt. The answers stay hidden and no attempt is saved."
+          },
+          "response": []
+        },
+        {
+          "name": "Submit attempt - all answers null 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Answer at least one question\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{nullAnswers}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}",
+                "attempts"
+              ]
+            },
+            "description": "Lists every question with `selectedIndex: null`. The answers stay hidden and no attempt is saved."
+          },
+          "response": []
+        },
+        {
+          "name": "Submit attempt - partial, forged score is ignored",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Quiz submitted successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "const { attempt, questions } = body._data;",
+                  "pm.test(\"Only the answered question can score\", () => {",
+                  "  pm.expect(attempt.score).to.eql(questions[0].correctIndex === 0 ? 1 : 0);",
+                  "  pm.expect(attempt.total).to.eql(questions.length);",
+                  "  pm.expect(attempt.answers.length).to.eql(questions.length);",
+                  "  pm.expect(attempt.answers[0].selectedIndex).to.eql(0);",
+                  "});",
+                  "pm.test(\"Unanswered questions are incorrect\", () => {",
+                  "  attempt.answers.slice(1).forEach((a) => {",
+                  "    pm.expect(a.selectedIndex).to.eql(null);",
+                  "    pm.expect(a.isCorrect).to.eql(false);",
+                  "  });",
+                  "});",
+                  "pm.test(\"Correct answers and explanations are returned after submission\", () => {",
+                  "  questions.forEach((q) => {",
+                  "    pm.expect(q.correctIndex).to.be.within(0, 3);",
+                  "    pm.expect(q.explanation).to.not.be.empty;",
+                  "  });",
+                  "});",
+                  "const answers = questions.map((q) => ({ question: q._id, selectedIndex: q.correctIndex }));",
+                  "pm.collectionVariables.set(\"correctAnswers\", JSON.stringify({ answers }));",
+                  "answers[0].selectedIndex = (answers[0].selectedIndex + 1) % 4;",
+                  "answers[0].isCorrect = true;",
+                  "pm.collectionVariables.set(\"oneWrongAnswer\", JSON.stringify({ answers }));",
+                  "const partial = questions.map((q, i) => ({ question: q._id, selectedIndex: i === 0 ? q.correctIndex : null }));",
+                  "pm.collectionVariables.set(\"partialAnswers\", JSON.stringify({ answers: partial }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": [\n    {\n      \"question\": \"{{quizQuestionId}}\",\n      \"selectedIndex\": 0\n    }\n  ],\n  \"score\": 999,\n  \"total\": 999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}",
+                "attempts"
+              ]
+            },
+            "description": "Answers only the first question and sends a made-up score. Unanswered questions count as wrong."
+          },
+          "response": []
+        },
+        {
+          "name": "Submit attempt - all correct",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Quiz submitted successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Full score\", () => {",
+                  "  pm.expect(body._data.attempt.score).to.eql(body._data.attempt.total);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{correctAnswers}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}",
+                "attempts"
+              ]
+            },
+            "description": "Uses the correct answers returned by the previous request."
+          },
+          "response": []
+        },
+        {
+          "name": "Submit attempt - one wrong answer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Quiz submitted successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"One point less than the full score\", () => {",
+                  "  pm.expect(body._data.attempt.score).to.eql(body._data.attempt.total - 1);",
+                  "  pm.expect(body._data.attempt.answers[0].isCorrect).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{oneWrongAnswer}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}",
+                "attempts"
+              ]
+            },
+            "description": "The first answer is wrong but claims `isCorrect: true`, which the backend ignores."
+          },
+          "response": []
+        },
+        {
+          "name": "Submit attempt - partial with null answers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Quiz submitted successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Only the answered question scores, the rest are incorrect\", () => {",
+                  "  const { attempt } = body._data;",
+                  "  pm.expect(attempt.score).to.eql(1);",
+                  "  pm.expect(attempt.total).to.eql(attempt.answers.length);",
+                  "  attempt.answers.slice(1).forEach((a) => {",
+                  "    pm.expect(a.selectedIndex).to.eql(null);",
+                  "    pm.expect(a.isCorrect).to.eql(false);",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{partialAnswers}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}",
+                "attempts"
+              ]
+            },
+            "description": "The first answer is correct and every other question has `selectedIndex: null`."
+          },
+          "response": []
+        },
+        {
+          "name": "List attempts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Quiz attempts fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Returns the 4 attempts, newest first\", () => {",
+                  "  const { attempts } = body._data;",
+                  "  pm.expect(attempts.length).to.eql(4);",
+                  "  pm.expect(attempts.slice(0, 3).map((a) => a.total - a.score)).to.eql([attempts[0].total - 1, 1, 0]);",
+                  "  attempts.forEach((a) => pm.expect(a.quiz._id).to.eql(pm.collectionVariables.get(\"quizId\")));",
+                  "});",
+                  "pm.test(\"Correct answers and explanations are hidden\", () => {",
+                  "  pm.expect(pm.response.text()).to.not.include(\"correctIndex\");",
+                  "  pm.expect(pm.response.text()).to.not.include(\"explanation\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "attempts"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get quiz after submission - answers still hidden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Quiz fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Correct answers and explanations are hidden\", () => {",
+                  "  pm.expect(pm.response.text()).to.not.include(\"correctIndex\");",
+                  "  pm.expect(pm.response.text()).to.not.include(\"explanation\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Generate - topic not in the PDF 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"This document does not have enough content for this request\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentId\": \"{{documentId}}\",\n  \"topic\": \"Medieval French poetry\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "generate"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Generate - missing documentId 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"documentId is required\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "generate"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Generate - invalid fields 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Invalid documentId. Topic must be text. Count must be at most 15\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentId\": \"abc\",\n  \"topic\": 5,\n  \"count\": 16\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "generate"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Generate - document not found 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Document not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentId\": \"000000000000000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "generate"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Generate - another user's document 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Document not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{otherUserToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentId\": \"{{documentId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "generate"
+              ]
+            },
+            "description": "Sends the second user's cookie."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate - no cookie 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Please log in to continue\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentId\": \"{{documentId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "generate"
+              ]
+            },
+            "description": "The cookie jar is turned off for this request."
+          },
+          "response": []
+        },
+        {
+          "name": "Submit attempt - missing answers 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Answers must be a list\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}",
+                "attempts"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Submit attempt - duplicate question 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Each question can be answered only once\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": [\n    {\n      \"question\": \"{{quizQuestionId}}\",\n      \"selectedIndex\": 0\n    },\n    {\n      \"question\": \"{{quizQuestionId}}\",\n      \"selectedIndex\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}",
+                "attempts"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Submit attempt - unknown question 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"An answer does not belong to this quiz\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": [\n    {\n      \"question\": \"000000000000000000000000\",\n      \"selectedIndex\": 0\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}",
+                "attempts"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Submit attempt - option too high 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"selectedIndex is not a valid option\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": [\n    {\n      \"question\": \"{{quizQuestionId}}\",\n      \"selectedIndex\": 4\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}",
+                "attempts"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Submit attempt - negative option 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"selectedIndex is not a valid option\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": [\n    {\n      \"question\": \"{{quizQuestionId}}\",\n      \"selectedIndex\": -1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}",
+                "attempts"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Submit attempt - quiz not found 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Quiz not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": [\n    {\n      \"question\": \"{{quizQuestionId}}\",\n      \"selectedIndex\": 0\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/000000000000000000000000/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "000000000000000000000000",
+                "attempts"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Submit attempt - another user 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Quiz not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{otherUserToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": [\n    {\n      \"question\": \"{{quizQuestionId}}\",\n      \"selectedIndex\": 0\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}",
+                "attempts"
+              ]
+            },
+            "description": "Sends the second user's cookie."
+          },
+          "response": []
+        },
+        {
+          "name": "Submit attempt - no cookie 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Please log in to continue\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": [\n    {\n      \"question\": \"{{quizQuestionId}}\",\n      \"selectedIndex\": 0\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}",
+                "attempts"
+              ]
+            },
+            "description": "The cookie jar is turned off for this request."
+          },
+          "response": []
+        },
+        {
+          "name": "Get quiz - invalid ID 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Invalid _id\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/not-an-id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "not-an-id"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get quiz - another user 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Quiz not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{otherUserToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}"
+              ]
+            },
+            "description": "Sends the second user's cookie."
+          },
+          "response": []
+        },
+        {
+          "name": "List quizzes - another user sees none",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Quizzes fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"List is empty\", () => pm.expect(body._data.quizzes).to.eql([]));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{otherUserToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes"
+              ]
+            },
+            "description": "Sends the second user's cookie."
+          },
+          "response": []
+        },
+        {
+          "name": "List attempts - another user sees none",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Quiz attempts fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"List is empty\", () => pm.expect(body._data.attempts).to.eql([]));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{otherUserToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "attempts"
+              ]
+            },
+            "description": "Sends the second user's cookie."
+          },
+          "response": []
+        },
+        {
+          "name": "List quizzes - no cookie 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Please log in to continue\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes"
+              ]
+            },
+            "description": "The cookie jar is turned off for this request."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete quiz - another user 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Quiz not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{otherUserToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}"
+              ]
+            },
+            "description": "Sends the second user's cookie."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Delete & Logout",
       "item": [
         {
@@ -2302,6 +4741,266 @@
           "response": []
         },
         {
+          "name": "Flashcards remain after deleting the document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Flashcards fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Flashcards are kept\", () => pm.expect(body._data.flashcards).to.not.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards?documentId={{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards"
+              ],
+              "query": [
+                {
+                  "key": "documentId",
+                  "value": "{{documentId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Quiz remains after deleting the document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Quiz fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete flashcard",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Flashcard deleted successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards/{{flashcardId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards",
+                "{{flashcardId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete flashcard again - 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Flashcard not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/flashcards/{{flashcardId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flashcards",
+                "{{flashcardId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete quiz",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Quiz deleted successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}"
+              ]
+            },
+            "description": "Also deletes its attempts."
+          },
+          "response": []
+        },
+        {
+          "name": "Get deleted quiz - 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Quiz not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{quizId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "{{quizId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Attempts are deleted with the quiz",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Quiz attempts fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"List is empty\", () => pm.expect(body._data.attempts).to.eql([]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "quizzes",
+                "attempts"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Logout",
           "event": [
             {
@@ -2425,6 +5124,34 @@
     },
     {
       "key": "generalConversationId",
+      "value": ""
+    },
+    {
+      "key": "flashcardId",
+      "value": ""
+    },
+    {
+      "key": "quizId",
+      "value": ""
+    },
+    {
+      "key": "quizQuestionId",
+      "value": ""
+    },
+    {
+      "key": "correctAnswers",
+      "value": ""
+    },
+    {
+      "key": "oneWrongAnswer",
+      "value": ""
+    },
+    {
+      "key": "nullAnswers",
+      "value": ""
+    },
+    {
+      "key": "partialAnswers",
       "value": ""
     }
   ]
