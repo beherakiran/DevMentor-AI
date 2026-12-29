@@ -1,21 +1,21 @@
-import express from "express";
-import cors from "cors";
-import helmet from "helmet";
-import dotenv from "dotenv";
+import "dotenv/config";
+import app from "./src/app.js";
 import connectDB from "./src/config/db.js";
+import validateEnv from "./src/config/validateEnv.js";
+import DocumentChunk from "./src/models/DocumentChunk.js";
 
-dotenv.config();
+validateEnv();
 await connectDB();
 
-const app = express();
-
-app.use(helmet());
-app.use(cors());
-app.use(express.json());
-
-app.get("/", (req, res) => {
-  res.send("Welcome to DevMentor AI API");
-});
+try {
+  await DocumentChunk.init();
+  await DocumentChunk.createSearchIndexes();
+} catch (error) {
+  console.error(
+    "Vector index setup failed, chat will not work:",
+    error.message,
+  );
+}
 
 const PORT = process.env.PORT || 4000;
 
