@@ -1,0 +1,2431 @@
+{
+  "info": {
+    "_postman_id": "f380f344-11ba-4bfe-ac91-dd7d3ad7f008",
+    "name": "DevMentor_Ai",
+    "description": "Auth, documents and RAG chat.\n\nStart the backend, then run the folders in order. IDs, the test email and tokens are saved automatically in collection variables.\n\nLogin uses an httpOnly `token` cookie, not a Bearer token. Postman handles the cookie by itself.\n\nSuccess: `{ \"_status\": true, \"message\": \"...\", \"_data\": {} }`\n\nError: `{ \"_status\": false, \"message\": \"...\" }`",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "53959261",
+    "_collection_link": "https://go.postman.co/collection/53959261-f380f344-11ba-4bfe-ac91-dd7d3ad7f008?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "serverApis",
+      "item": [
+        {
+          "name": "API is running",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Welcome text\", () => pm.expect(pm.response.text()).to.eql(\"Welcome to DevMentor AI API\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "description": "Public. Returns plain text, not JSON."
+          },
+          "response": []
+        },
+        {
+          "name": "Unknown route - 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Route not found: GET /api/unknown\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/unknown",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "unknown"
+              ]
+            },
+            "description": "Any path that has no route returns the standard error format."
+          },
+          "response": []
+        }
+      ],
+      "description": "Checks that the server is running."
+    },
+    {
+      "name": "AuthApis",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"testEmail\", \"postman.\" + Date.now() + \"@example.com\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Account created successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"User has only public fields\", () => {",
+                  "  pm.expect(body._data.user).to.have.all.keys(\"_id\", \"name\", \"email\", \"createdAt\");",
+                  "  pm.expect(body._data.user.email).to.eql(pm.collectionVariables.get(\"testEmail\"));",
+                  "});",
+                  "const cookie = pm.response.headers.get(\"Set-Cookie\") || \"\";",
+                  "pm.test(\"Sets an httpOnly token cookie\", () => {",
+                  "  pm.expect(cookie).to.match(/^token=[^;]+/);",
+                  "  pm.expect(cookie).to.match(/HttpOnly/i);",
+                  "});",
+                  "if (pm.response.code < 300) {",
+                  "  pm.collectionVariables.set(\"authToken\", cookie.match(/^token=([^;]+)/)[1]);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Creates a user and logs them in. The pre-request script makes a new email each time, so this can be run repeatedly.\n\n- `name`: 2 to 50 characters\n- `email`: valid address, saved in lowercase\n- `password`: at least 8 characters, at most 72 bytes"
+          },
+          "response": []
+        },
+        {
+          "name": "Register - duplicate email 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"An account with this email already exists\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Uses the email that Register just created."
+          },
+          "response": []
+        },
+        {
+          "name": "Register - invalid fields 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Name must be at least 2 characters. Please enter a valid email address. Password must be at least 8 characters\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"A\",\n  \"email\": \"not-an-email\",\n  \"password\": \"short\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "All validation messages are joined into one string."
+          },
+          "response": []
+        },
+        {
+          "name": "Register - malformed JSON 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Invalid JSON in request body\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"name\": \"Test User\", ",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "The body is deliberately broken JSON."
+          },
+          "response": []
+        },
+        {
+          "name": "Login - missing fields 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Email is required. Password is required\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Empty JSON object."
+          },
+          "response": []
+        },
+        {
+          "name": "Login - wrong password 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Invalid email or password\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"wrong-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "An unknown email gives the same message, so the API does not reveal which emails exist."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Logged in successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"User has only public fields\", () => {",
+                  "  pm.expect(body._data.user).to.have.all.keys(\"_id\", \"name\", \"email\", \"createdAt\");",
+                  "  pm.expect(body._data.user.email).to.eql(pm.collectionVariables.get(\"testEmail\"));",
+                  "});",
+                  "const cookie = pm.response.headers.get(\"Set-Cookie\") || \"\";",
+                  "pm.test(\"Sets an httpOnly token cookie\", () => {",
+                  "  pm.expect(cookie).to.match(/^token=[^;]+/);",
+                  "  pm.expect(cookie).to.match(/HttpOnly/i);",
+                  "});",
+                  "if (pm.response.code < 300) {",
+                  "  pm.collectionVariables.set(\"authToken\", cookie.match(/^token=([^;]+)/)[1]);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Logs in and stores the `token` cookie (valid for 7 days). Run this again whenever a protected request returns 401."
+          },
+          "response": []
+        },
+        {
+          "name": "Get current user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"User fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"User has only public fields\", () => {",
+                  "  pm.expect(body._data.user).to.have.all.keys(\"_id\", \"name\", \"email\", \"createdAt\");",
+                  "  pm.expect(body._data.user.email).to.eql(pm.collectionVariables.get(\"testEmail\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Protected. Postman sends the `token` cookie automatically."
+          },
+          "response": []
+        },
+        {
+          "name": "Get current user - no cookie 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Please log in to continue\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "The cookie jar is turned off for this request (Settings tab)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get current user - invalid token 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Please log in to continue\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token=not-a-real-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Sends a cookie that is not a valid JWT."
+          },
+          "response": []
+        },
+        {
+          "name": "Get current user - Bearer header only 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Please log in to continue\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Sends the real token as `Authorization: Bearer`, without the cookie. The backend reads only the cookie, so 401 is the current, expected behaviour. If Bearer support is added later, change this test to expect 200."
+          },
+          "response": []
+        },
+        {
+          "name": "Register second user (for ownership tests)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Account created successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "const cookie = pm.response.headers.get(\"Set-Cookie\") || \"\";",
+                  "pm.test(\"Sets an httpOnly token cookie\", () => {",
+                  "  pm.expect(cookie).to.match(/^token=[^;]+/);",
+                  "  pm.expect(cookie).to.match(/HttpOnly/i);",
+                  "});",
+                  "if (pm.response.code < 300) {",
+                  "  pm.collectionVariables.set(\"otherUserToken\", cookie.match(/^token=([^;]+)/)[1]);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Second User\",\n  \"email\": \"postman.other.{{$timestamp}}@example.com\",\n  \"password\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Creates another user to prove that users cannot open each other's data. The cookie jar is off, so you stay logged in as the first user."
+          },
+          "response": []
+        }
+      ],
+      "description": "Register and Login return the JWT only in an httpOnly `token` cookie, which Postman stores and sends by itself. The token is never in the JSON body.\n\nRegister and Login share a limit of 20 calls per 15 minutes per IP address, counting failed calls. Past it they return 429: `Too many attempts. Please try again in 15 minutes.`"
+    },
+    {
+      "name": "Documents",
+      "item": [
+        {
+          "name": "Upload PDF",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Document uploaded successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Document fields\", () => {",
+                  "  pm.expect(body._data.document).to.have.all.keys(\"_id\", \"user\", \"title\", \"size\", \"pageCount\", \"chunkCount\", \"createdAt\", \"updatedAt\");",
+                  "  pm.expect(body._data.document.chunkCount).to.be.above(0);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"documentId\", body._data.document._id);",
+                  "  pm.collectionVariables.set(\"uploadedAt\", String(Date.now()));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "contentType": "application/pdf",
+                  "src": [
+                    "/C:/Classes/milestone-project/DevMentor_AI/backend/postman/files/sample-notes.pdf"
+                  ]
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "upload"
+              ]
+            },
+            "description": "Body: form-data with one PDF in the `file` field. Maximum 10 MB (413 above that) and 300 pages. The text is split and embedded with Gemini, so GEMINI_API_KEY must be set.\n\nIf the file shows a warning, choose `backend/postman/files/sample-notes.pdf` again. The chat questions are about this file."
+          },
+          "response": []
+        },
+        {
+          "name": "List documents",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Documents fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Includes the uploaded document\", () => {",
+                  "  const ids = body._data.documents.map((d) => d._id);",
+                  "  pm.expect(ids).to.include(pm.collectionVariables.get(\"documentId\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents"
+              ]
+            },
+            "description": "The logged-in user's documents, newest first."
+          },
+          "response": []
+        },
+        {
+          "name": "Get document by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Document fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Returns the requested document\", () => {",
+                  "  pm.expect(body._data.document).to.have.all.keys(\"_id\", \"user\", \"title\", \"size\", \"pageCount\", \"chunkCount\", \"createdAt\", \"updatedAt\");",
+                  "  pm.expect(body._data.document._id).to.eql(pm.collectionVariables.get(\"documentId\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "`documentId` is saved by Upload PDF."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload - no file 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Please attach a PDF in the \\\"file\\\" field\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "upload"
+              ]
+            },
+            "description": "No body at all."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload - wrong field name 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Upload failed. Send one PDF in the \\\"file\\\" field\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "document",
+                  "type": "file",
+                  "contentType": "application/pdf",
+                  "src": [
+                    "/C:/Classes/milestone-project/DevMentor_AI/backend/postman/files/sample-notes.pdf"
+                  ]
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "upload"
+              ]
+            },
+            "description": "The PDF is in a field called `document` instead of `file`."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload - text file 415",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 415\", () => pm.response.to.have.status(415));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Only PDF files are allowed\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "contentType": "text/plain",
+                  "src": [
+                    "/C:/Classes/milestone-project/DevMentor_AI/backend/postman/files/not-a-pdf.txt"
+                  ]
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "upload"
+              ]
+            },
+            "description": "Uses `files/not-a-pdf.txt`. Rejected by its content type."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload - fake PDF 415",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 415\", () => pm.response.to.have.status(415));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"This file is not a valid PDF\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "contentType": "application/pdf",
+                  "src": [
+                    "/C:/Classes/milestone-project/DevMentor_AI/backend/postman/files/fake.pdf"
+                  ]
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "upload"
+              ]
+            },
+            "description": "Uses `files/fake.pdf`, a text file renamed to .pdf. Rejected because its content has no PDF header."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload - PDF without text 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"No text found. Scanned or image-only PDFs are not supported\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "contentType": "application/pdf",
+                  "src": [
+                    "/C:/Classes/milestone-project/DevMentor_AI/backend/postman/files/no-text.pdf"
+                  ]
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "upload"
+              ]
+            },
+            "description": "Uses `files/no-text.pdf`, a real PDF that contains only a drawn line, like a scan."
+          },
+          "response": []
+        },
+        {
+          "name": "List documents - no cookie 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Please log in to continue\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents"
+              ]
+            },
+            "description": "The cookie jar is turned off for this request."
+          },
+          "response": []
+        },
+        {
+          "name": "Get document - invalid ID 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Invalid _id\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/not-an-id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "not-an-id"
+              ]
+            },
+            "description": "The ID is not a MongoDB ObjectId."
+          },
+          "response": []
+        },
+        {
+          "name": "Get document - not found 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Document not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/000000000000000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "000000000000000000000000"
+              ]
+            },
+            "description": "Valid ID format, but no such document."
+          },
+          "response": []
+        },
+        {
+          "name": "Get document - another user 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Document not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{otherUserToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "Sends the second user's cookie. Returns 404, so the API does not reveal that the document exists."
+          },
+          "response": []
+        }
+      ],
+      "description": "All routes need the login cookie. Upload and Send message share a limit of 30 calls per 15 minutes per user; past it they return 429: `You have reached the usage limit. Please try again in 15 minutes.`"
+    },
+    {
+      "name": "RAG Chat",
+      "item": [
+        {
+          "name": "Ask about a document (new conversation)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const uploadedAt = Number(pm.collectionVariables.get(\"uploadedAt\")) || 0;",
+                  "const wait = uploadedAt + 15000 - Date.now();",
+                  "if (wait > 0) setTimeout(() => {}, wait);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response is NDJSON\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/x-ndjson\");",
+                  "});",
+                  "const events = pm.response.text().trim().split(\"\\n\").map((line) => JSON.parse(line));",
+                  "const done = events[events.length - 1];",
+                  "pm.test(\"Text lines are followed by one done line\", () => {",
+                  "  pm.expect(done.type, done.message).to.eql(\"done\");",
+                  "  events.slice(0, -1).forEach((e) => pm.expect(e.type).to.eql(\"text\"));",
+                  "});",
+                  "pm.test(\"Streamed text equals the saved assistant message\", () => {",
+                  "  const text = events.filter((e) => e.type === \"text\").map((e) => e.text).join(\"\");",
+                  "  pm.expect(done.message.role).to.eql(\"assistant\");",
+                  "  pm.expect(done.message.content).to.eql(text);",
+                  "});",
+                  "pm.test(\"Answer cites the uploaded PDF\", () => {",
+                  "  pm.expect(done.message.sources).to.be.an(\"array\").that.is.not.empty;",
+                  "  done.message.sources.forEach((s) => {",
+                  "    pm.expect(s).to.have.all.keys(\"number\", \"document\", \"title\", \"page\");",
+                  "    pm.expect(s.document).to.eql(pm.collectionVariables.get(\"documentId\"));",
+                  "    pm.expect(done.message.content).to.include(\"[Source \" + s.number + \"]\");",
+                  "  });",
+                  "});",
+                  "pm.test(\"Conversation is linked to the document\", () => {",
+                  "  pm.expect(done.conversation.document).to.eql(pm.collectionVariables.get(\"documentId\"));",
+                  "});",
+                  "if (done.conversation) pm.collectionVariables.set(\"conversationId\", done.conversation._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Summarise the main points discussed in this document.\",\n  \"documentId\": \"{{documentId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat"
+              ]
+            },
+            "description": "- `message`: required, at most 2000 characters\n- `documentId`: optional, searches only that document\n- `conversationId`: optional, continues a conversation\n\nThe pre-request script waits until 15 seconds after the upload, because Atlas needs a moment to index new text. If the answer is \"I couldn't find the answer...\", wait and send again."
+          },
+          "response": []
+        },
+        {
+          "name": "Follow-up question",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response is NDJSON\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/x-ndjson\");",
+                  "});",
+                  "const events = pm.response.text().trim().split(\"\\n\").map((line) => JSON.parse(line));",
+                  "const done = events[events.length - 1];",
+                  "pm.test(\"Text lines are followed by one done line\", () => {",
+                  "  pm.expect(done.type, done.message).to.eql(\"done\");",
+                  "  events.slice(0, -1).forEach((e) => pm.expect(e.type).to.eql(\"text\"));",
+                  "});",
+                  "pm.test(\"Streamed text equals the saved assistant message\", () => {",
+                  "  const text = events.filter((e) => e.type === \"text\").map((e) => e.text).join(\"\");",
+                  "  pm.expect(done.message.role).to.eql(\"assistant\");",
+                  "  pm.expect(done.message.content).to.eql(text);",
+                  "});",
+                  "pm.test(\"Answer cites the uploaded PDF\", () => {",
+                  "  pm.expect(done.message.sources).to.be.an(\"array\").that.is.not.empty;",
+                  "  done.message.sources.forEach((s) => {",
+                  "    pm.expect(s).to.have.all.keys(\"number\", \"document\", \"title\", \"page\");",
+                  "    pm.expect(s.document).to.eql(pm.collectionVariables.get(\"documentId\"));",
+                  "    pm.expect(done.message.content).to.include(\"[Source \" + s.number + \"]\");",
+                  "  });",
+                  "});",
+                  "pm.test(\"Same conversation\", () => {",
+                  "  pm.expect(done.conversation._id).to.eql(pm.collectionVariables.get(\"conversationId\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Which prefix do their cache keys start with?\",\n  \"conversationId\": \"{{conversationId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat"
+              ]
+            },
+            "description": "Continues the conversation. \"they\" is understood from the previous question. The conversation keeps its document, so `documentId` is not needed."
+          },
+          "response": []
+        },
+        {
+          "name": "Ask all documents - answer not in PDFs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response is NDJSON\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/x-ndjson\");",
+                  "});",
+                  "const events = pm.response.text().trim().split(\"\\n\").map((line) => JSON.parse(line));",
+                  "const done = events[events.length - 1];",
+                  "pm.test(\"Text lines are followed by one done line\", () => {",
+                  "  pm.expect(done.type, done.message).to.eql(\"done\");",
+                  "  events.slice(0, -1).forEach((e) => pm.expect(e.type).to.eql(\"text\"));",
+                  "});",
+                  "pm.test(\"Streamed text equals the saved assistant message\", () => {",
+                  "  const text = events.filter((e) => e.type === \"text\").map((e) => e.text).join(\"\");",
+                  "  pm.expect(done.message.role).to.eql(\"assistant\");",
+                  "  pm.expect(done.message.content).to.eql(text);",
+                  "});",
+                  "pm.test(\"Says that the answer was not found, without sources\", () => {",
+                  "  pm.expect(done.message.content).to.include(\"I couldn't find the answer to this in your uploaded documents.\");",
+                  "  pm.expect(done.message.sources).to.eql([]);",
+                  "});",
+                  "pm.test(\"Conversation is not linked to a document\", () => pm.expect(done.conversation.document).to.eql(null));",
+                  "if (done.conversation) pm.collectionVariables.set(\"generalConversationId\", done.conversation._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"What is the capital of Australia?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat"
+              ]
+            },
+            "description": "Without `documentId`, all of the user's documents are searched. The question is not covered by them, so the AI must say so and not use general knowledge."
+          },
+          "response": []
+        },
+        {
+          "name": "List conversations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Conversations fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Includes the new conversation\", () => {",
+                  "  const ids = body._data.conversations.map((c) => c._id);",
+                  "  pm.expect(ids).to.include(pm.collectionVariables.get(\"conversationId\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/chat/conversations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat",
+                "conversations"
+              ]
+            },
+            "description": "The logged-in user's conversations, most recently used first."
+          },
+          "response": []
+        },
+        {
+          "name": "Get conversation with messages",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Conversation fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Messages alternate between user and assistant\", () => {",
+                  "  pm.expect(body._data.conversation._id).to.eql(pm.collectionVariables.get(\"conversationId\"));",
+                  "  pm.expect(body._data.messages.length).to.be.at.least(2);",
+                  "  body._data.messages.forEach((m, i) => pm.expect(m.role).to.eql(i % 2 ? \"assistant\" : \"user\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/chat/conversations/{{conversationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat",
+                "conversations",
+                "{{conversationId}}"
+              ]
+            },
+            "description": "Returns the conversation and its messages, oldest first."
+          },
+          "response": []
+        },
+        {
+          "name": "Chat - empty message 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Message is required\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat"
+              ]
+            },
+            "description": "A message of only spaces counts as empty."
+          },
+          "response": []
+        },
+        {
+          "name": "Chat - message too long 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"longMessage\", \"a\".repeat(2001));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Message must be at most 2000 characters\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"{{longMessage}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat"
+              ]
+            },
+            "description": "The pre-request script creates 2001 characters."
+          },
+          "response": []
+        },
+        {
+          "name": "Chat - body too large 413",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"hugeMessage\", \"a\".repeat(110 * 1024));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 413\", () => pm.response.to.have.status(413));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Request body is too large\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"{{hugeMessage}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat"
+              ]
+            },
+            "description": "JSON bodies can be at most 100 KB."
+          },
+          "response": []
+        },
+        {
+          "name": "Chat - invalid IDs 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Invalid conversationId. Invalid documentId\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Hello\",\n  \"conversationId\": \"abc\",\n  \"documentId\": \"xyz\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat"
+              ]
+            },
+            "description": "Neither ID is a MongoDB ObjectId."
+          },
+          "response": []
+        },
+        {
+          "name": "Chat - document not found 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Document not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Hello\",\n  \"documentId\": \"000000000000000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat"
+              ]
+            },
+            "description": "Valid ID format, but no such document."
+          },
+          "response": []
+        },
+        {
+          "name": "Chat - conversation not found 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Conversation not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Hello\",\n  \"conversationId\": \"000000000000000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat"
+              ]
+            },
+            "description": "Valid ID format, but no such conversation."
+          },
+          "response": []
+        },
+        {
+          "name": "Chat - another user's document 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Document not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{otherUserToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"How long are results cached?\",\n  \"documentId\": \"{{documentId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat"
+              ]
+            },
+            "description": "The second user cannot ask questions about the first user's document."
+          },
+          "response": []
+        },
+        {
+          "name": "Chat - no cookie 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Please log in to continue\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Hello\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat"
+              ]
+            },
+            "description": "The cookie jar is turned off for this request."
+          },
+          "response": []
+        },
+        {
+          "name": "Get conversation - invalid ID 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Invalid _id\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/chat/conversations/not-an-id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat",
+                "conversations",
+                "not-an-id"
+              ]
+            },
+            "description": "The ID is not a MongoDB ObjectId."
+          },
+          "response": []
+        },
+        {
+          "name": "Get conversation - another user 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Conversation not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{otherUserToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/chat/conversations/{{conversationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat",
+                "conversations",
+                "{{conversationId}}"
+              ]
+            },
+            "description": "Sends the second user's cookie."
+          },
+          "response": []
+        }
+      ],
+      "description": "A successful Send message is **not** normal JSON. It is a stream of JSON lines (`application/x-ndjson`):\n\n```\n{\"type\":\"text\",\"text\":\"...\"}\n{\"type\":\"done\",\"conversation\":{...},\"message\":{...}}\n```\n\nIf the AI fails after the stream has started, the last line is `{\"type\":\"error\",\"message\":\"The answer was interrupted. Please try again\"}` with status 200. Errors before that use the standard error format, including 429 and 502 from Gemini.\n\nNeeds MongoDB Atlas (vector search) and GEMINI_API_KEY."
+    },
+    {
+      "name": "Delete & Logout",
+      "item": [
+        {
+          "name": "Delete document - another user 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Document not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{otherUserToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "Sends the second user's cookie. Nothing is deleted."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete conversation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Conversation deleted successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/chat/conversations/{{conversationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat",
+                "conversations",
+                "{{conversationId}}"
+              ]
+            },
+            "description": "Also deletes its messages."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete conversation again - 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Conversation not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/chat/conversations/{{conversationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat",
+                "conversations",
+                "{{conversationId}}"
+              ]
+            },
+            "description": "It no longer exists."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete the all-documents conversation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Conversation deleted successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/chat/conversations/{{generalConversationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat",
+                "conversations",
+                "{{generalConversationId}}"
+              ]
+            },
+            "description": "Removes the second conversation created in folder 3."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Document deleted successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "Also deletes its text chunks and embeddings."
+          },
+          "response": []
+        },
+        {
+          "name": "Get deleted document - 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Document not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "It no longer exists."
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Logged out successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Clears the token cookie\", () => pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.match(/^token=;/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Clears the cookie and makes every token of this user invalid, on all devices."
+          },
+          "response": []
+        },
+        {
+          "name": "Reuse old token after logout - 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Please log in to continue\"",
+                  "  });",
+                  "});",
+                  "pm.collectionVariables.set(\"authToken\", \"\");",
+                  "pm.collectionVariables.set(\"otherUserToken\", \"\");"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Sends the token from before the logout. Finally clears the saved tokens from the collection variables."
+          },
+          "response": []
+        }
+      ],
+      "description": "Run this folder last. It deletes the data created above and ends the session. The API has no route to delete users, so the two test users stay in the database."
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000"
+    },
+    {
+      "key": "testEmail",
+      "value": ""
+    },
+    {
+      "key": "testPassword",
+      "value": "Postman-Test-123"
+    },
+    {
+      "key": "authToken",
+      "value": ""
+    },
+    {
+      "key": "otherUserToken",
+      "value": ""
+    },
+    {
+      "key": "documentId",
+      "value": ""
+    },
+    {
+      "key": "uploadedAt",
+      "value": ""
+    },
+    {
+      "key": "conversationId",
+      "value": ""
+    },
+    {
+      "key": "generalConversationId",
+      "value": ""
+    }
+  ]
+}
