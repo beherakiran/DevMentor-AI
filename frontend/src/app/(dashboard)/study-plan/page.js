@@ -9,6 +9,7 @@ export default function StudyPlanPage() {
       title="Study Plan"
       description="Organise your learning into manageable steps."
       icon={CalendarDays}
+      accent="studyPlan"
       comingNext="You will be able to create a study plan and track its tasks here."
     />
   );

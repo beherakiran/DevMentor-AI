@@ -13,7 +13,7 @@ export default function Header({ menuOpen, onOpenMenu }) {
   const currentItem = navItems.find((item) => isActivePath(pathname, item.href));
 
   return (
-    <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-white px-4 sm:px-6 lg:px-8">
       <div className="-ml-2 lg:hidden">
         <Button
           variant="ghost"
@@ -27,10 +27,10 @@ export default function Header({ menuOpen, onOpenMenu }) {
         </Button>
       </div>
 
-      <p className="font-medium text-slate-900">{currentItem?.label}</p>
+      <p className="font-medium text-ink">{currentItem?.label}</p>
 
       <div className="ml-auto flex min-w-0 items-center gap-3">
-        <span className="hidden max-w-48 truncate text-sm text-slate-600 sm:block">
+        <span className="hidden max-w-48 truncate text-sm text-muted sm:block">
           {user.name}
         </span>
         <UserAvatar name={user.name} />

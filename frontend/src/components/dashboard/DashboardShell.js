@@ -23,12 +23,12 @@ export default function DashboardShell({ children }) {
 
   if (!user) {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-4 bg-slate-50 font-sans">
+      <main className="flex flex-1 flex-col items-center justify-center gap-4 bg-canvas font-sans">
         <span
           aria-hidden="true"
-          className="size-8 animate-spin rounded-full border-3 border-slate-200 border-t-blue-600 motion-reduce:animate-none"
+          className="size-8 animate-spin rounded-full border-3 border-line border-t-blue-600 motion-reduce:animate-none"
         />
-        <p role="status" className="text-sm text-slate-600">
+        <p role="status" className="text-sm text-muted">
           Redirecting to login...
         </p>
       </main>
@@ -36,8 +36,8 @@ export default function DashboardShell({ children }) {
   }
 
   return (
-    <div className="flex flex-1 bg-slate-50 font-sans text-slate-900">
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 border-r border-slate-200 lg:block">
+    <div className="flex flex-1 bg-canvas font-sans text-ink">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 border-r border-line lg:block">
         <Sidebar />
       </aside>
 

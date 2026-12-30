@@ -1,10 +1,14 @@
 const base =
-  "inline-flex cursor-pointer items-center rounded-lg font-medium focus-visible:outline-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex cursor-pointer items-center rounded-lg font-medium focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60";
 
 const variants = {
   primary:
-    "bg-[#0f2547] text-white shadow-sm hover:bg-[#1b3a6b] focus-visible:outline-offset-2",
-  ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+    "bg-primary text-white shadow-sm hover:bg-primary-dark focus-visible:outline-offset-2",
+  secondary:
+    "border border-slate-300 bg-white text-slate-700 hover:bg-canvas focus-visible:outline-offset-2",
+  danger:
+    "bg-red-600 text-white shadow-sm hover:bg-red-700 focus-visible:outline-offset-2",
+  ghost: "text-muted hover:bg-canvas hover:text-ink",
 };
 
 const sizes = {

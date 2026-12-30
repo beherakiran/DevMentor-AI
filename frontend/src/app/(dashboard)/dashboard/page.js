@@ -16,10 +16,10 @@ import { buttonStyles } from "@/components/ui/Button";
 export const metadata = { title: "Dashboard | DevMentor AI" };
 
 const overview = [
-  { label: "Uploaded Documents", icon: FileText },
-  { label: "Flashcards", icon: Layers },
-  { label: "Quizzes", icon: ClipboardList },
-  { label: "Study Plans", icon: CalendarDays },
+  { label: "Uploaded Documents", icon: FileText, accent: "documents" },
+  { label: "Flashcards", icon: Layers, accent: "flashcards" },
+  { label: "Quizzes", icon: ClipboardList, accent: "quizzes" },
+  { label: "Study Plans", icon: CalendarDays, accent: "studyPlan" },
 ];
 
 const quickActions = [
@@ -28,28 +28,32 @@ const quickActions = [
     description: "Add your own study material.",
     href: "/documents",
     icon: FileText,
+    accent: "documents",
   },
   {
     title: "Start AI Chat",
     description: "Ask questions about your documents.",
     href: "/chat",
     icon: MessageSquare,
+    accent: "chat",
   },
   {
     title: "Generate Flashcards",
     description: "Turn key ideas into quick revision.",
     href: "/flashcards",
     icon: Layers,
+    accent: "flashcards",
   },
   {
     title: "Take a Quiz",
     description: "Check how much you remember.",
     href: "/quizzes",
     icon: ClipboardList,
+    accent: "quizzes",
   },
 ];
 
-const sectionTitle = "mb-4 text-lg font-semibold text-[#0f2547]";
+const sectionTitle = "mb-4 text-lg font-semibold text-ink";
 
 export default function DashboardPage() {
   return (
@@ -88,6 +92,7 @@ export default function DashboardPage() {
           </h2>
           <EmptyState
             icon={Activity}
+            accent="documents"
             title="No activity to show yet"
             description="Your learning activity, such as chats, flashcards and quizzes, will appear here."
             className="flex-1"
@@ -103,6 +108,7 @@ export default function DashboardPage() {
           </h2>
           <EmptyState
             icon={CalendarDays}
+            accent="studyPlan"
             title="No study plan to show yet"
             description="A study plan breaks your goal into small daily tasks. Yours will be previewed here."
             className="flex-1"

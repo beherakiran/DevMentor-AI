@@ -9,6 +9,7 @@ export default function FlashcardsPage() {
       title="Flashcards"
       description="Revise key concepts in short sessions."
       icon={Layers}
+      accent="flashcards"
       comingNext="You will be able to generate and review flashcards here."
     />
   );

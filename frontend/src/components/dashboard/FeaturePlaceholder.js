@@ -5,6 +5,7 @@ export default function FeaturePlaceholder({
   title,
   description,
   icon,
+  accent,
   comingNext,
 }) {
   return (
@@ -12,6 +13,7 @@ export default function FeaturePlaceholder({
       <PageHeading title={title} description={description} />
       <EmptyState
         icon={icon}
+        accent={accent}
         title="This feature will be implemented next"
         description={comingNext}
         className="min-h-96"

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import { useAuth } from "@/context/AuthContext";
 import LogoutButton from "./LogoutButton";
 import NavItem from "./NavItem";
@@ -16,9 +17,9 @@ export default function Sidebar({ onNavigate }) {
         <Link
           href="/dashboard"
           onClick={onNavigate}
-          className="rounded text-lg font-semibold tracking-tight text-[#0f2547] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
+          className="rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
         >
-          DevMentor <span className="text-blue-600">AI</span>
+          <Logo />
         </Link>
       </div>
 
@@ -32,14 +33,14 @@ export default function Sidebar({ onNavigate }) {
         </ul>
       </nav>
 
-      <div className="shrink-0 border-t border-slate-200 p-3">
+      <div className="shrink-0 border-t border-line p-3">
         <div className="flex items-center gap-3 px-3 py-2">
           <UserAvatar name={user.name} />
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-slate-900">
+            <p className="truncate text-sm font-medium text-ink">
               {user.name}
             </p>
-            <p className="truncate text-xs text-slate-500">{user.email}</p>
+            <p className="truncate text-xs text-muted">{user.email}</p>
           </div>
         </div>
         <LogoutButton onError={onNavigate} />

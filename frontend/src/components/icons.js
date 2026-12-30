@@ -1,6 +1,7 @@
 
 export {
   Activity,
+  ArrowLeft,
   CalendarDays,
   CircleAlert,
   CircleCheck,
@@ -14,6 +15,8 @@ export {
   Menu,
   MessageSquare,
   Mic,
+  Trash2,
   TriangleAlert,
+  Upload,
   X,
 } from "lucide-react";

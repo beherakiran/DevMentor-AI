@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
+import Logo from "@/components/Logo";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { useAuth } from "@/context/AuthContext";
@@ -39,7 +40,7 @@ export default function RegisterPage() {
   return (
     <main className="grid flex-1 bg-white font-sans text-slate-900 lg:grid-cols-2">
       <section className="hidden flex-col justify-between bg-[#0f2547] p-12 text-white lg:flex">
-        <p className="text-lg font-semibold">DevMentor AI</p>
+        <Logo onDark />
         <div className="max-w-md">
           <h2 className="text-4xl leading-tight font-semibold tracking-tight text-balance">
             Turn your notes into real understanding.
@@ -54,9 +55,9 @@ export default function RegisterPage() {
         </p>
       </section>
       <section className="flex flex-col items-center justify-center px-4 py-10 sm:px-8">
-        <p className="mb-6 text-xl font-semibold text-[#0f2547] lg:hidden">
-          DevMentor AI
-        </p>
+        <div className="mb-6 lg:hidden">
+          <Logo />
+        </div>
 
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <h1 className="text-2xl font-semibold tracking-tight text-[#0f2547]">

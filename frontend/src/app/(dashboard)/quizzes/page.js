@@ -9,6 +9,7 @@ export default function QuizzesPage() {
       title="Quizzes"
       description="Test your understanding of what you have learned."
       icon={ClipboardList}
+      accent="quizzes"
       comingNext="You will be able to generate quizzes and see your results here."
     />
   );

@@ -22,7 +22,7 @@ export default function Sheet({ open, onClose, label, closeLabel, children }) {
       aria-label={label}
       onClose={onClose}
       onClick={handleClick}
-      className="m-0 h-dvh max-h-none w-72 max-w-[85vw] bg-white text-slate-900 shadow-xl backdrop:bg-slate-900/40"
+      className="m-0 h-dvh max-h-none w-72 max-w-[85vw] bg-white text-ink shadow-xl backdrop:bg-slate-900/40"
     >
       {children}
       <div className="absolute top-3 right-3">

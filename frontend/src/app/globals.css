@@ -5,6 +5,27 @@
   --foreground: #171717;
 }
 
+@theme {
+  --color-primary: #2563eb;
+  --color-primary-dark: #1d4ed8;
+  --color-canvas: #f7f9fd;
+  --color-ink: #172b4d;
+  --color-muted: #64748b;
+  --color-line: #e5eaf2;
+  --color-documents: #1d4ed8;
+  --color-documents-soft: #eaf2ff;
+  --color-chat: #0f766e;
+  --color-chat-soft: #e5f7f2;
+  --color-flashcards: #166534;
+  --color-flashcards-soft: #e8f5e9;
+  --color-quizzes: #b45309;
+  --color-quizzes-soft: #fff3df;
+  --color-study-plan: #c2410c;
+  --color-study-plan-soft: #fff0e8;
+  --color-voice: #0369a1;
+  --color-voice-soft: #e8f5ff;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

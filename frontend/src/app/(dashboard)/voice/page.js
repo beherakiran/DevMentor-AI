@@ -9,6 +9,7 @@ export default function VoicePage() {
       title="Voice Mode"
       description="Learn hands-free by talking to your AI mentor."
       icon={Mic}
+      accent="voice"
       comingNext="You will be able to have spoken conversations with your AI mentor here."
     />
   );

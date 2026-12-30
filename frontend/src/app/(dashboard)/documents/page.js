@@ -1,15 +1,16 @@
-import FeaturePlaceholder from "@/components/dashboard/FeaturePlaceholder";
-import { FileText } from "@/components/icons";
+import PageHeading from "@/components/dashboard/PageHeading";
+import DocumentsView from "@/components/documents/DocumentsView";
 
 export const metadata = { title: "My Documents | DevMentor AI" };
 
 export default function DocumentsPage() {
   return (
-    <FeaturePlaceholder
-      title="My Documents"
-      description="Keep all your study material in one place."
-      icon={FileText}
-      comingNext="You will be able to upload PDFs and manage them here."
-    />
+    <div className="space-y-6">
+      <PageHeading
+        title="My Documents"
+        description="Keep all your study material in one place."
+      />
+      <DocumentsView />
+    </div>
   );
 }

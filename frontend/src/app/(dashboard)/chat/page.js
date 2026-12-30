@@ -9,6 +9,7 @@ export default function ChatPage() {
       title="AI Chat"
       description="Ask questions and learn from your own documents."
       icon={MessageSquare}
+      accent="chat"
     />
   );
 }

@@ -3,12 +3,12 @@ import Skeleton from "@/components/ui/Skeleton";
 
 export default function DashboardSkeleton() {
   return (
-    <div className="flex flex-1 bg-slate-50 font-sans">
+    <div className="flex flex-1 bg-canvas font-sans">
       <p role="status" className="sr-only">
         Loading your workspace...
       </p>
 
-      <div className="hidden h-dvh w-60 shrink-0 space-y-3 border-r border-slate-200 bg-white p-6 lg:block">
+      <div className="hidden h-dvh w-60 shrink-0 space-y-3 border-r border-line bg-white p-6 lg:block">
         <Skeleton className="mb-8 h-6 w-32" />
         {[1, 2, 3, 4, 5, 6, 7].map((row) => (
           <Skeleton key={row} className="h-8" />
@@ -16,7 +16,7 @@ export default function DashboardSkeleton() {
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-8">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-line bg-white px-4 sm:px-6 lg:px-8">
           <Skeleton className="h-5 w-28" />
           <Skeleton className="size-9" />
         </div>
