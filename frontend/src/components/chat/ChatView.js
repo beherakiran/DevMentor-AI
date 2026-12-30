@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import EmptyState from "@/components/dashboard/EmptyState";
 import ErrorState from "@/components/dashboard/ErrorState";
-import { FileText, Plus, Sparkles } from "@/components/icons";
-import Button, { buttonStyles } from "@/components/ui/Button";
+import NoDocuments from "@/components/documents/NoDocuments";
+import { Plus, Sparkles } from "@/components/icons";
+import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
+import Select from "@/components/ui/Select";
 import Skeleton from "@/components/ui/Skeleton";
 import { useApiData } from "@/hooks/useApiData";
 import { useChat } from "@/hooks/useChat";
@@ -65,16 +65,7 @@ export default function ChatView() {
 
   if (documents.length === 0) {
     return (
-      <EmptyState
-        icon={FileText}
-        accent="documents"
-        title="Upload a document first"
-        description="AI Chat answers questions using your own PDFs, so it needs at least one."
-      >
-        <Link href="/documents" className={`mt-5 ${buttonStyles()}`}>
-          Go to My Documents
-        </Link>
-      </EmptyState>
+      <NoDocuments description="AI Chat answers questions using your own PDFs, so it needs at least one." />
     );
   }
 
@@ -88,13 +79,13 @@ export default function ChatView() {
           >
             Answer from
           </label>
-          <select
+          <Select
             id="chat-document"
             value={documentId}
             onChange={(event) => setDocumentId(event.target.value)}
             disabled={started}
             aria-describedby={started ? "chat-document-hint" : undefined}
-            className="mt-1.5 h-11 w-full truncate rounded-lg border border-slate-300 bg-white px-3 text-base text-ink outline-none focus:border-primary focus:ring-3 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-canvas"
+            className="mt-1.5"
           >
             <option value="">All documents</option>
             {documents.map((item) => (
@@ -102,7 +93,7 @@ export default function ChatView() {
                 {item.title}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         {started && (
           <>

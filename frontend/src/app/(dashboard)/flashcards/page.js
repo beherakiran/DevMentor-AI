@@ -1,16 +1,16 @@
-import FeaturePlaceholder from "@/components/dashboard/FeaturePlaceholder";
-import { Layers } from "@/components/icons";
+import PageHeading from "@/components/dashboard/PageHeading";
+import FlashcardsView from "@/components/flashcards/FlashcardsView";
 
 export const metadata = { title: "Flashcards | DevMentor AI" };
 
 export default function FlashcardsPage() {
   return (
-    <FeaturePlaceholder
-      title="Flashcards"
-      description="Revise key concepts in short sessions."
-      icon={Layers}
-      accent="flashcards"
-      comingNext="You will be able to generate and review flashcards here."
-    />
+    <div className="space-y-6">
+      <PageHeading
+        title="Flashcards"
+        description="Revise key concepts in short sessions."
+      />
+      <FlashcardsView />
+    </div>
   );
 }

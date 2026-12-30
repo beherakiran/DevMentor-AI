@@ -33,5 +33,5 @@ export function useApiData(path) {
     setVersion((current) => current + 1);
   }
 
-  return { data, error, reload };
+  return { data, setData, error, reload };
 }

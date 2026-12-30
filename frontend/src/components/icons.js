@@ -5,6 +5,7 @@ export {
   CalendarDays,
   CircleAlert,
   CircleCheck,
+  CircleQuestionMark,
   ClipboardList,
   FileText,
   Info,
