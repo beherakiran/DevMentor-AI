@@ -3,10 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
+import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
 import { useAuth } from "@/context/AuthContext";
-
-const inputStyles =
-  "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -28,6 +28,7 @@ export default function RegisterPage() {
     const success = await register(name, email, password);
 
     if (success) {
+      toast.success("Your account has been created.");
       router.push("/dashboard");
     } else {
       setFailed(true);
@@ -79,7 +80,7 @@ export default function RegisterPage() {
               <label htmlFor="name" className="text-sm font-medium">
                 Name
               </label>
-              <input
+              <Input
                 id="name"
                 name="name"
                 type="text"
@@ -89,7 +90,7 @@ export default function RegisterPage() {
                 maxLength={50}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                className={inputStyles}
+                className="mt-1.5"
               />
             </div>
 
@@ -97,7 +98,7 @@ export default function RegisterPage() {
               <label htmlFor="email" className="text-sm font-medium">
                 Email
               </label>
-              <input
+              <Input
                 id="email"
                 name="email"
                 type="email"
@@ -105,7 +106,7 @@ export default function RegisterPage() {
                 required
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className={inputStyles}
+                className="mt-1.5"
               />
             </div>
 
@@ -114,7 +115,7 @@ export default function RegisterPage() {
                 Password
               </label>
               <div className="relative">
-                <input
+                <Input
                   id="password"
                   name="password"
                   type={showPassword ? "text" : "password"}
@@ -124,7 +125,7 @@ export default function RegisterPage() {
                   aria-describedby="password-hint"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  className={`${inputStyles} pr-16`}
+                  className="mt-1.5 pr-16"
                 />
                 <button
                   type="button"
@@ -140,13 +141,14 @@ export default function RegisterPage() {
               </p>
             </div>
 
-            <button
+            <Button
               type="submit"
+              size="lg"
               disabled={submitting}
-              className="w-full cursor-pointer rounded-lg bg-[#0f2547] px-4 py-3 font-medium text-white shadow-sm hover:bg-[#1b3a6b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full"
             >
               {submitting ? "Creating account..." : "Create account"}
-            </button>
+            </Button>
           </form>
 
           <p className="mt-6 text-center text-sm text-slate-600">

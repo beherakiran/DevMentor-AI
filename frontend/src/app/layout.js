@@ -1,4 +1,6 @@
 import { Geist, Geist_Mono } from "next/font/google";
+import { LucideProvider } from "lucide-react";
+import Toaster from "@/components/ui/Toaster";
 import { AuthProvider } from "@/context/AuthContext";
 import "./globals.css";
 
@@ -24,7 +26,10 @@ export default function RootLayout({ children }) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <AuthProvider>{children}</AuthProvider>
+        <LucideProvider size={20} strokeWidth={1.75} className="shrink-0">
+          <AuthProvider>{children}</AuthProvider>
+          <Toaster />
+        </LucideProvider>
       </body>
     </html>
   );

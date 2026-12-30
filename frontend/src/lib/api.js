@@ -32,7 +32,7 @@ async function request(method, path, body, options = {}) {
       method,
       headers,
       body: body === undefined || isFormData ? body : JSON.stringify(body),
-      credentials: "include", // sends the HTTP-only auth cookie
+      credentials: "include",
     });
     text = await response.text();
   } catch (error) {
