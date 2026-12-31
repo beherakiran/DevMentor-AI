@@ -14,8 +14,12 @@ export default function OverviewSection() {
   const documentsApi = useApiData("/api/documents");
   const flashcardsApi = useApiData("/api/flashcards");
   const quizzesApi = useApiData("/api/quizzes");
+  const tasksApi = useApiData("/api/study-plans/tasks");
 
-  const failed = [documentsApi, flashcardsApi, quizzesApi].filter(
+  const tasks = tasksApi.data?.tasks;
+  const completed = tasks?.filter((task) => task.status === "completed").length;
+
+  const failed = [documentsApi, flashcardsApi, quizzesApi, tasksApi].filter(
     (request) => request.error,
   );
 
@@ -49,10 +53,12 @@ export default function OverviewSection() {
           value={quizzesApi.data?.quizzes.length}
         />
         <OverviewCard
-          label="Study Plans"
+          label="Study Tasks"
           icon={CalendarDays}
           accent="studyPlan"
-          status="unavailable"
+          status={getStatus(tasksApi)}
+          value={tasks?.length}
+          note={tasks?.length > 0 ? `${completed} completed` : undefined}
         />
       </div>
 

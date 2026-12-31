@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "f380f344-11ba-4bfe-ac91-dd7d3ad7f008",
     "name": "DevMentor_Ai",
-    "description": "Auth, documents, RAG chat, flashcards and quizzes.\n\nStart the backend, then run the folders in order. IDs, the test email and tokens are saved automatically in collection variables.\n\nLogin uses an httpOnly `token` cookie, not a Bearer token. Postman handles the cookie by itself.\n\nSuccess: `{ \"_status\": true, \"message\": \"...\", \"_data\": {} }`\n\nError: `{ \"_status\": false, \"message\": \"...\" }`",
+    "description": "Auth, documents, RAG chat, flashcards and quizzes.\n\nStart the backend, then run the folders in order. IDs, the test email and tokens are saved automatically in collection variables.\n\nLogin uses an httpOnly `token` cookie, not a Bearer token. Postman handles the cookie by itself.\n\nSuccess: `{ \"_status\": true, \"message\": \"...\", \"_data\": {} }`\n\nError: `{ \"_status\": false, \"message\": \"...\" }`\n\n**Sample files:** their paths start at the project folder (`DevMentor_AI`). In the Postman app, set that folder as the working directory in Settings, or choose the files again.\n\n**Newman:** run this in the project folder:\n\n```\nnpx newman run backend/postman/DevMentor_Ai.postman_collection.json\n```",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "53959261",
     "_collection_link": "https://go.postman.co/collection/53959261-f380f344-11ba-4bfe-ac91-dd7d3ad7f008?source=collection_link"
@@ -750,7 +750,7 @@
                   "type": "file",
                   "contentType": "application/pdf",
                   "src": [
-                    "/C:/Classes/milestone-project/DevMentor_AI/backend/postman/files/sample-notes.pdf"
+                    "backend/postman/files/sample-notes.pdf"
                   ]
                 }
               ]
@@ -918,7 +918,7 @@
                   "type": "file",
                   "contentType": "application/pdf",
                   "src": [
-                    "/C:/Classes/milestone-project/DevMentor_AI/backend/postman/files/sample-notes.pdf"
+                    "backend/postman/files/sample-notes.pdf"
                   ]
                 }
               ]
@@ -968,7 +968,7 @@
                   "type": "file",
                   "contentType": "text/plain",
                   "src": [
-                    "/C:/Classes/milestone-project/DevMentor_AI/backend/postman/files/not-a-pdf.txt"
+                    "backend/postman/files/not-a-pdf.txt"
                   ]
                 }
               ]
@@ -1018,7 +1018,7 @@
                   "type": "file",
                   "contentType": "application/pdf",
                   "src": [
-                    "/C:/Classes/milestone-project/DevMentor_AI/backend/postman/files/fake.pdf"
+                    "backend/postman/files/fake.pdf"
                   ]
                 }
               ]
@@ -1068,7 +1068,7 @@
                   "type": "file",
                   "contentType": "application/pdf",
                   "src": [
-                    "/C:/Classes/milestone-project/DevMentor_AI/backend/postman/files/no-text.pdf"
+                    "backend/postman/files/no-text.pdf"
                   ]
                 }
               ]
@@ -4607,6 +4607,596 @@
       ]
     },
     {
+      "name": "Study Plan Task Management",
+      "description": "Lists, changes and deletes the user's saved study tasks. Run after Generate Study Plan, which creates the tasks. These routes do not use the AI, so they do not count towards its limit.\n\nOnly one task is deleted here. The other tasks of the plan stay in the database.",
+      "item": [
+        {
+          "name": "List study tasks",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Study tasks fetched successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "const { tasks } = body._data;",
+                  "pm.test(\"Contains the saved tasks, sorted by due date\", () => {",
+                  "  pm.expect(tasks).to.be.an(\"array\").that.is.not.empty;",
+                  "  tasks.forEach((task) => {",
+                  "    pm.expect(task).to.have.all.keys(\"_id\", \"user\", \"title\", \"description\", \"dueDate\", \"status\", \"createdAt\", \"updatedAt\");",
+                  "  });",
+                  "  const dates = tasks.map((task) => task.dueDate);",
+                  "  pm.expect(dates).to.eql([...dates].sort());",
+                  "});",
+                  "if (tasks.length > 0) pm.collectionVariables.set(\"studyTaskId\", tasks[0]._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/study-plans/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "study-plans",
+                "tasks"
+              ]
+            },
+            "description": "Saves the ID of the first task for the next requests."
+          },
+          "response": []
+        },
+        {
+          "name": "List study tasks - no cookie 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Please log in to continue\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/study-plans/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "study-plans",
+                "tasks"
+              ]
+            },
+            "description": "The cookie jar is turned off for this request."
+          },
+          "response": []
+        },
+        {
+          "name": "Update study task title and description",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Study task updated successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Title and description are saved\", () => {",
+                  "  pm.expect(body._data.task._id).to.eql(pm.collectionVariables.get(\"studyTaskId\"));",
+                  "  pm.expect(body._data.task.title).to.eql(\"Updated study task\");",
+                  "  pm.expect(body._data.task.description).to.eql(\"Read your notes and write a short summary. (Duration: 30 minutes)\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Updated study task\",\n  \"description\": \"Read your notes and write a short summary. (Duration: 30 minutes)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/study-plans/tasks/{{studyTaskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "study-plans",
+                "tasks",
+                "{{studyTaskId}}"
+              ]
+            },
+            "description": "Send at least one field:\n\n- `title`: 1 to 120 characters\n- `description`: at most 1100 characters. The website reads the task duration from the ending `(Duration: 30 minutes)`\n- `dueDate`: `YYYY-MM-DD`\n- `status`: `pending` or `completed`"
+          },
+          "response": []
+        },
+        {
+          "name": "Mark study task as completed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Study task updated successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Task is completed and keeps its title\", () => {",
+                  "  pm.expect(body._data.task._id).to.eql(pm.collectionVariables.get(\"studyTaskId\"));",
+                  "  pm.expect(body._data.task.status).to.eql(\"completed\");",
+                  "  pm.expect(body._data.task.title).to.eql(\"Updated study task\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"completed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/study-plans/tasks/{{studyTaskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "study-plans",
+                "tasks",
+                "{{studyTaskId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update study task - invalid input 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Title is required. Status must be pending or completed\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \" \",\n  \"status\": \"done\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/study-plans/tasks/{{studyTaskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "study-plans",
+                "tasks",
+                "{{studyTaskId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update study task - another user 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Study task not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{otherUserToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Changed by another user\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/study-plans/tasks/{{studyTaskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "study-plans",
+                "tasks",
+                "{{studyTaskId}}"
+              ]
+            },
+            "description": "Sends the second user's cookie."
+          },
+          "response": []
+        },
+        {
+          "name": "Update study task - no cookie 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Please log in to continue\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Changed without login\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/study-plans/tasks/{{studyTaskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "study-plans",
+                "tasks",
+                "{{studyTaskId}}"
+              ]
+            },
+            "description": "The cookie jar is turned off for this request."
+          },
+          "response": []
+        },
+        {
+          "name": "Reopen study task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Study task updated successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});",
+                  "pm.test(\"Task is pending and keeps its title\", () => {",
+                  "  pm.expect(body._data.task._id).to.eql(pm.collectionVariables.get(\"studyTaskId\"));",
+                  "  pm.expect(body._data.task.status).to.eql(\"pending\");",
+                  "  pm.expect(body._data.task.title).to.eql(\"Updated study task\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"pending\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/study-plans/tasks/{{studyTaskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "study-plans",
+                "tasks",
+                "{{studyTaskId}}"
+              ]
+            },
+            "description": "The title test also proves that the rejected requests above changed nothing."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete study task - unknown task 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Study task not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/study-plans/tasks/000000000000000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "study-plans",
+                "tasks",
+                "000000000000000000000000"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete study task - another user 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Study task not found\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{otherUserToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/study-plans/tasks/{{studyTaskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "study-plans",
+                "tasks",
+                "{{studyTaskId}}"
+              ]
+            },
+            "description": "Sends the second user's cookie."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete study task - no cookie 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Please log in to continue\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/study-plans/tasks/{{studyTaskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "study-plans",
+                "tasks",
+                "{{studyTaskId}}"
+              ]
+            },
+            "description": "The cookie jar is turned off for this request."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete study task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Study task deleted successfully\");",
+                  "  pm.expect(body._data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/study-plans/tasks/{{studyTaskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "study-plans",
+                "tasks",
+                "{{studyTaskId}}"
+              ]
+            },
+            "description": "Status 200 also proves that the rejected delete requests above did not remove the task."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Voice Mode",
       "description": "Turns a recorded question into text with Groq Whisper. The text is then sent to `POST /api/chat`, like a typed question.\n\nNeeds the login cookie and GROQ_API_KEY. It shares the limit of 30 AI calls per 15 minutes per user.",
       "item": [
@@ -4642,7 +5232,9 @@
                   "key": "audio",
                   "type": "file",
                   "contentType": "audio/wav",
-                  "src": []
+                  "src": [
+                    "backend/postman/files/sample-question.wav"
+                  ]
                 }
               ]
             },
@@ -4657,7 +5249,7 @@
                 "transcribe"
               ]
             },
-            "description": "Body: form-data with one recording in the `audio` field. WebM, MP4, OGG or WAV, maximum 10 MB (413 above that).\n\n**Before sending, choose your own recording of a short spoken question.** The project has no sample audio file, so without one this request returns 400. A silent recording returns 422.\n\nThe content type of the field is set to `audio/wav`. For another format, change it to `audio/webm`, `audio/mp4` or `audio/ogg`."
+            "description": "Body: form-data with one recording in the `audio` field. WebM, MP4, OGG or WAV, maximum 10 MB (413 above that).\n\nUses `files/sample-question.wav`, a computer-generated voice asking a question about `sample-notes.pdf`. If the file shows a warning, choose it again. A silent recording returns 422.\n\nThe content type of the field is set to `audio/wav`. If you choose a recording in another format, change it to `audio/webm`, `audio/mp4` or `audio/ogg`."
           },
           "response": []
         },
@@ -4728,7 +5320,7 @@
                   "type": "file",
                   "contentType": "audio/wav",
                   "src": [
-                    "/C:/Classes/milestone-project/DevMentor_AI/backend/postman/files/fake.pdf"
+                    "backend/postman/files/fake.pdf"
                   ]
                 }
               ]
@@ -4778,7 +5370,7 @@
                   "type": "file",
                   "contentType": "text/plain",
                   "src": [
-                    "/C:/Classes/milestone-project/DevMentor_AI/backend/postman/files/not-a-pdf.txt"
+                    "backend/postman/files/not-a-pdf.txt"
                   ]
                 }
               ]
@@ -4828,7 +5420,7 @@
                   "type": "file",
                   "contentType": "audio/wav",
                   "src": [
-                    "/C:/Classes/milestone-project/DevMentor_AI/backend/postman/files/fake.pdf"
+                    "backend/postman/files/fake.pdf"
                   ]
                 }
               ]
@@ -5538,6 +6130,10 @@
     },
     {
       "key": "partialAnswers",
+      "value": ""
+    },
+    {
+      "key": "studyTaskId",
       "value": ""
     }
   ]
