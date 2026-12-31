@@ -180,7 +180,7 @@ Browsers allow recording only on `localhost` or over HTTPS.
 ![Quizzes](frontend/public/screenshots/quizzes.png)
 
 ### StudyPlan
-![Quizzes](frontend/public/screenshots/study-plan.png)
+![Study Plan](frontend/public/screenshots/study-plan.png)
 
 ### Voice Mode
 ![Voice Mode](frontend/public/screenshots/voice.png)
