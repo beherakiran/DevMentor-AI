@@ -1,6 +1,6 @@
 import Link from "next/link";
 import EmptyState from "@/components/dashboard/EmptyState";
-import OverviewCard from "@/components/dashboard/OverviewCard";
+import OverviewSection from "@/components/dashboard/OverviewSection";
 import QuickActionCard from "@/components/dashboard/QuickActionCard";
 import WelcomeSection from "@/components/dashboard/WelcomeSection";
 import {
@@ -14,13 +14,6 @@ import {
 import { buttonStyles } from "@/components/ui/Button";
 
 export const metadata = { title: "Dashboard | DevMentor AI" };
-
-const overview = [
-  { label: "Uploaded Documents", icon: FileText, accent: "documents" },
-  { label: "Flashcards", icon: Layers, accent: "flashcards" },
-  { label: "Quizzes", icon: ClipboardList, accent: "quizzes" },
-  { label: "Study Plans", icon: CalendarDays, accent: "studyPlan" },
-];
 
 const quickActions = [
   {
@@ -64,11 +57,7 @@ export default function DashboardPage() {
         <h2 id="overview-title" className={sectionTitle}>
           Overview
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {overview.map((item) => (
-            <OverviewCard key={item.label} {...item} />
-          ))}
-        </div>
+        <OverviewSection />
       </section>
 
       <section aria-labelledby="actions-title">
