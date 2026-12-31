@@ -36,3 +36,40 @@ export const uploadPdf = (req, res, next) => {
     next();
   });
 };
+
+const AUDIO_TYPES = ["audio/webm", "audio/mp4", "audio/ogg", "audio/wav"];
+
+const audioUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_SIZE_MB * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    const isAudio = AUDIO_TYPES.includes(file.mimetype);
+    cb(
+      isAudio ? null : new ApiError(415, "This audio format is not supported"),
+      isAudio,
+    );
+  },
+}).single("audio");
+
+export const uploadAudio = (req, res, next) => {
+  audioUpload(req, res, (err) => {
+    if (err?.code === "LIMIT_FILE_SIZE") {
+      return next(
+        new ApiError(413, `The recording must be smaller than ${MAX_SIZE_MB} MB`),
+      );
+    }
+    if (err instanceof ApiError) return next(err);
+    if (err) {
+      return next(
+        new ApiError(
+          400,
+          'Upload failed. Send one recording in the "audio" field',
+        ),
+      );
+    }
+    if (!req.file?.size) {
+      return next(new ApiError(400, "The recording is empty"));
+    }
+    next();
+  });
+};

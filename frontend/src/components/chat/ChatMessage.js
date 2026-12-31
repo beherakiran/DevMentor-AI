@@ -1,5 +1,6 @@
-import { LoaderCircle, RotateCcw, Sparkles } from "@/components/icons";
+import { Info, LoaderCircle, RotateCcw, Sparkles } from "@/components/icons";
 import Button from "@/components/ui/Button";
+import { GENERAL_LABEL } from "@/lib/chat";
 import AnswerText from "./AnswerText";
 import SourceList from "./SourceList";
 
@@ -22,6 +23,13 @@ export default function ChatMessage({ message, onRetry }) {
       </span>
       <div className="max-w-full min-w-0 rounded-2xl rounded-tl-md border border-line bg-white px-4 py-3 wrap-anywhere shadow-xs sm:max-w-[85%]">
         <span className="sr-only">DevMentor AI: </span>
+
+        {message.isGeneral && (
+          <p className="mb-3 flex items-start gap-2 rounded-lg bg-quizzes-soft px-3 py-2 text-sm font-medium text-ink">
+            <Info className="mt-0.5 size-4 shrink-0 text-quizzes" />
+            {GENERAL_LABEL}
+          </p>
+        )}
 
         {message.content && (
           <AnswerText

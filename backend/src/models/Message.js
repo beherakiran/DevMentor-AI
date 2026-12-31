@@ -21,6 +21,7 @@ const messageSchema = new mongoose.Schema(
     role: { type: String, enum: ["user", "assistant"], required: true },
     content: { type: String, required: true },
     sources: [sourceSchema],
+    isGeneral: { type: Boolean, default: false }, // not based on documents
   },
   { timestamps: true, versionKey: false },
 );

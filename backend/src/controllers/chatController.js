@@ -5,8 +5,8 @@ import { streamAnswer } from "../services/aiService.js";
 import {
   buildPrompt,
   findSources,
+  GENERAL_INSTRUCTIONS,
   getCitedSources,
-  NOT_FOUND_ANSWER,
   RAG_INSTRUCTIONS,
   removeCitations,
 } from "../services/ragService.js";
@@ -40,16 +40,16 @@ const getConversation = async (
   });
 };
 
-const saveMessages = async (conversation, question, answer, sources) => {
+const saveMessages = async (conversation, question, reply) => {
   conversation.updatedAt = new Date(); // moves it to the top of the list
   await conversation.save();
 
   const owner = { user: conversation.user, conversation: conversation._id };
-  const [, reply] = await Message.insertMany([
+  const [, savedReply] = await Message.insertMany([
     { ...owner, role: "user", content: question },
-    { ...owner, role: "assistant", content: answer, sources },
+    { ...owner, role: "assistant", ...reply },
   ]);
-  return reply;
+  return savedReply;
 };
 
 export const sendMessage = async (req, res) => {
@@ -76,37 +76,61 @@ export const sendMessage = async (req, res) => {
     res.write(JSON.stringify(data) + "\n");
   };
 
+  const askGemini = (instructions, content) =>
+    streamAnswer({
+      instructions,
+      messages: [
+        ...history.map((msg) => ({
+          role: msg.role,
+          content: removeCitations(msg.content),
+        })),
+        { role: "user", content },
+      ],
+      abortSignal: abort.signal,
+    });
+
   try {
     let answer = "";
+    let sentLength = 0;
+    const sendNewText = () => {
+      if (answer.length === sentLength) return;
+      sendLine({ type: "text", text: answer.slice(sentLength) });
+      sentLength = answer.length;
+    };
 
-    if (sources.length === 0) {
-      answer = NOT_FOUND_ANSWER;
-      sendLine({ type: "text", text: answer });
-    } else {
-      const textStream = streamAnswer({
-        instructions: RAG_INSTRUCTIONS,
-        messages: [
-          ...history.map(({ role, content }) => ({
-            role,
-            content: removeCitations(content),
-          })),
-          { role: "user", content: buildPrompt(question, sources) },
-        ],
-        abortSignal: abort.signal,
-      });
-
-      for await (const text of textStream) {
+    // 1. Answer from the documents. A real document answer cites its sources, so
+    // nothing is sent before the first citation.
+    let cited = [];
+    if (sources.length > 0) {
+      const prompt = buildPrompt(question, sources);
+      for await (const text of askGemini(RAG_INSTRUCTIONS, prompt)) {
         answer += text;
-        sendLine({ type: "text", text });
+        cited = getCitedSources(answer, sources);
+        if (cited.length > 0) sendNewText();
       }
     }
 
+    // 2. No citation means the documents do not have the answer: use general
+    // knowledge instead
+    const isGeneral = cited.length === 0;
+    if (abort.signal.aborted) return;
+    if (isGeneral) {
+      answer = "";
+      for await (const text of askGemini(GENERAL_INSTRUCTIONS, question)) {
+        if (!answer) sendLine({ type: "general" });
+        answer += text;
+        sendNewText();
+      }
+    }
     if (abort.signal.aborted) return;
     if (!answer)
       throw new ApiError(502, "The AI returned no answer. Please try again");
 
-    const cited = getCitedSources(answer, sources);
-    const message = await saveMessages(conversation, question, answer, cited);
+    const message = await saveMessages(conversation, question, {
+      content: isGeneral ? removeCitations(answer) : answer,
+      sources: cited,
+      isGeneral,
+    });
     sendLine({ type: "done", conversation, message });
     res.end();
   } catch (err) {

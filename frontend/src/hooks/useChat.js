@@ -16,12 +16,13 @@ export function useChat() {
     const controller = new AbortController();
     abortRef.current = controller;
     let answer = "";
+    let isGeneral = false;
 
     function showReply(reply) {
       setMessages([
         ...previous,
         { role: "user", content: question },
-        { role: "assistant", ...reply },
+        { role: "assistant", isGeneral, ...reply },
       ]);
     }
 
@@ -38,7 +39,9 @@ export function useChat() {
       });
 
       for await (const event of events) {
-        if (event.type === "text") {
+        if (event.type === "general") {
+          isGeneral = true;
+        } else if (event.type === "text") {
           answer += event.text;
           showReply({ content: answer, status: "streaming" });
         } else if (event.type === "error") {
@@ -48,9 +51,10 @@ export function useChat() {
           showReply({
             content: event.message.content,
             sources: event.message.sources,
+            isGeneral: event.message.isGeneral,
             status: "done",
           });
-          return true;
+          return event.message;
         }
       }
 

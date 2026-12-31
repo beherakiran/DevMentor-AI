@@ -132,8 +132,8 @@ export default function ChatView() {
               Ask about your documents
             </p>
             <p className="mt-1 max-w-sm text-sm text-pretty text-muted">
-              Answers come only from the PDFs you uploaded and show the pages
-              they are based on.
+              Answers use your PDFs first and show the pages they are based on.
+              Anything else is marked as general AI knowledge.
             </p>
           </div>
         )}

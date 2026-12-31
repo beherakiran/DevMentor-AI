@@ -25,5 +25,6 @@ export {
   Trash2,
   TriangleAlert,
   Upload,
+  Volume2,
   X,
 } from "lucide-react";
