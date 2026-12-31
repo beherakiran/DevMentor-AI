@@ -161,3 +161,26 @@ WAV, up to 10 MB.
 ```
 
 Browsers allow recording only on `localhost` or over HTTPS.
+
+## Application Screenshots
+
+### Dashboard
+![Dashboard](frontend/public/screenshots/dashboard.png)
+
+### Document Management
+![Documents](frontend/public/screenshots/documents.png)
+
+### AI Chat with Citations
+![AI Chat](frontend/public/screenshots/chat.png)
+
+### Flashcards
+![Flashcards](frontend/public/screenshots/flashcards.png)
+
+### Quizzes
+![Quizzes](frontend/public/screenshots/quizzes.png)
+
+### StudyPlan
+![Quizzes](frontend/public/screenshots/study-plan.png)
+
+### Voice Mode
+![Voice Mode](frontend/public/screenshots/voice.png)
