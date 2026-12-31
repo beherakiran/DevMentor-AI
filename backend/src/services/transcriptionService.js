@@ -4,6 +4,13 @@ import ApiError from "../utils/ApiError.js";
 const MODEL = "whisper-large-v3-turbo";
 const TIMEOUT_MS = 30_000;
 
+const EXTENSIONS = {
+  "audio/webm": "webm",
+  "audio/mp4": "mp4",
+  "audio/ogg": "ogg",
+  "audio/wav": "wav",
+};
+
 // For silence, Whisper often returns only punctuation or an invented "Thank you."
 const isSpeech = (text) =>
   /[\p{L}\p{N}]/u.test(text) && !/^thank you[.!]?$/i.test(text);
@@ -29,7 +36,7 @@ const toTranscriptionError = (err) => {
   );
 };
 
-export const transcribeAudio = async ({ buffer, mimetype, originalname }) => {
+export const transcribeAudio = async ({ buffer, mimetype }) => {
   if (!process.env.GROQ_API_KEY) {
     throw new ApiError(503, "Voice transcription is not set up on the server");
   }
@@ -42,7 +49,9 @@ export const transcribeAudio = async ({ buffer, mimetype, originalname }) => {
       maxRetries: 0,
     });
     result = await groq.audio.transcriptions.create({
-      file: await toFile(buffer, originalname, { type: mimetype }),
+      file: await toFile(buffer, `recording.${EXTENSIONS[mimetype]}`, {
+        type: mimetype,
+      }),
       model: MODEL,
       temperature: 0,
     });
