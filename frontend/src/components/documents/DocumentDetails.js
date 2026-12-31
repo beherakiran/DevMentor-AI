@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import BackLink from "@/components/dashboard/BackLink";
 import EmptyState from "@/components/dashboard/EmptyState";
 import ErrorState from "@/components/dashboard/ErrorState";
 import PageHeading from "@/components/dashboard/PageHeading";
-import { ArrowLeft, FileText, Trash2 } from "@/components/icons";
+import { FileText, Trash2 } from "@/components/icons";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Skeleton from "@/components/ui/Skeleton";
@@ -90,13 +90,7 @@ export default function DocumentDetails({ id }) {
 
   return (
     <div className="space-y-6">
-      <Link
-        href="/documents"
-        className="inline-flex items-center gap-2 rounded text-sm font-medium text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
-      >
-        <ArrowLeft className="size-4" />
-        Back to documents
-      </Link>
+      <BackLink href="/documents">Back to documents</BackLink>
 
       {renderContent()}
 

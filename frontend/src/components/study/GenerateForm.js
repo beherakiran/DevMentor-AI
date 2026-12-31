@@ -9,12 +9,21 @@ import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import { api } from "@/lib/api";
 
-const COUNTS = [5, 10, 15, 20];
-
-export default function GenerateForm({ documents, onGenerated }) {
+export default function GenerateForm({
+  title,
+  hint,
+  busyHint,
+  path,
+  counts,
+  defaultCount,
+  unit,
+  documents,
+  getSuccessMessage,
+  onGenerated,
+}) {
   const [documentId, setDocumentId] = useState("");
   const [topic, setTopic] = useState("");
-  const [count, setCount] = useState(10);
+  const [count, setCount] = useState(defaultCount);
   const [generating, setGenerating] = useState(false);
 
   async function handleSubmit(event) {
@@ -23,13 +32,12 @@ export default function GenerateForm({ documents, onGenerated }) {
     setGenerating(true);
 
     try {
-      const data = await api.post("/api/flashcards/generate", {
+      const data = await api.post(path, {
         documentId,
         topic,
         count,
       });
-      const total = data.flashcards.length;
-      toast.success(`${total} ${total === 1 ? "flashcard" : "flashcards"} created.`);
+      toast.success(getSuccessMessage(data));
       onGenerated();
     } catch (err) {
       toast.error(err.message);
@@ -40,11 +48,9 @@ export default function GenerateForm({ documents, onGenerated }) {
 
   return (
     <Card className="p-5">
-      <h2 className="text-lg font-semibold text-ink">Generate flashcards</h2>
+      <h2 className="text-lg font-semibold text-ink">{title}</h2>
       <p role="status" className="mt-0.5 text-sm text-muted">
-        {generating
-          ? "Reading your document and writing flashcards. This can take a moment."
-          : "Cards are written only from the document you choose."}
+        {generating ? busyHint : hint}
       </p>
 
       <form
@@ -52,11 +58,11 @@ export default function GenerateForm({ documents, onGenerated }) {
         className="mt-5 grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_1fr_auto]"
       >
         <div>
-          <label htmlFor="card-document" className="text-sm font-medium">
+          <label htmlFor="generate-document" className="text-sm font-medium">
             Document
           </label>
           <Select
-            id="card-document"
+            id="generate-document"
             className="mt-1.5"
             required
             disabled={generating}
@@ -73,11 +79,11 @@ export default function GenerateForm({ documents, onGenerated }) {
         </div>
 
         <div>
-          <label htmlFor="card-topic" className="text-sm font-medium">
+          <label htmlFor="generate-topic" className="text-sm font-medium">
             Topic (optional)
           </label>
           <Input
-            id="card-topic"
+            id="generate-topic"
             className="mt-1.5 h-11"
             maxLength={100}
             placeholder="For example, caching"
@@ -88,19 +94,19 @@ export default function GenerateForm({ documents, onGenerated }) {
         </div>
 
         <div>
-          <label htmlFor="card-count" className="text-sm font-medium">
+          <label htmlFor="generate-count" className="text-sm font-medium">
             Up to
           </label>
           <Select
-            id="card-count"
+            id="generate-count"
             className="mt-1.5"
             disabled={generating}
             value={count}
             onChange={(event) => setCount(Number(event.target.value))}
           >
-            {COUNTS.map((option) => (
+            {counts.map((option) => (
               <option key={option} value={option}>
-                {option} cards
+                {option} {unit}
               </option>
             ))}
           </Select>

@@ -6,11 +6,11 @@ import EmptyState from "@/components/dashboard/EmptyState";
 import ErrorState from "@/components/dashboard/ErrorState";
 import NoDocuments from "@/components/documents/NoDocuments";
 import { Layers } from "@/components/icons";
+import GenerateForm from "@/components/study/GenerateForm";
 import Skeleton from "@/components/ui/Skeleton";
 import { useApiData } from "@/hooks/useApiData";
 import FlashcardFilters from "./FlashcardFilters";
 import FlashcardItem from "./FlashcardItem";
-import GenerateForm from "./GenerateForm";
 
 const emptyMessages = {
   all: {
@@ -30,6 +30,11 @@ const emptyMessages = {
     description: "Cards you mark as Unknown are collected here for practice.",
   },
 };
+
+function getSuccessMessage({ flashcards }) {
+  const total = flashcards.length;
+  return `${total} ${total === 1 ? "flashcard" : "flashcards"} created.`;
+}
 
 export default function FlashcardsView() {
   const documentsApi = useApiData("/api/documents");
@@ -109,7 +114,18 @@ export default function FlashcardsView() {
   return (
     <>
       {documents.length > 0 ? (
-        <GenerateForm documents={documents} onGenerated={handleGenerated} />
+        <GenerateForm
+          title="Generate flashcards"
+          hint="Cards are written only from the document you choose."
+          busyHint="Reading your document and writing flashcards. This can take a moment."
+          path="/api/flashcards/generate"
+          counts={[5, 10, 15, 20]}
+          defaultCount={10}
+          unit="cards"
+          documents={documents}
+          getSuccessMessage={getSuccessMessage}
+          onGenerated={handleGenerated}
+        />
       ) : (
         <NoDocuments description="Flashcards are written from your own PDFs, so you need at least one." />
       )}
