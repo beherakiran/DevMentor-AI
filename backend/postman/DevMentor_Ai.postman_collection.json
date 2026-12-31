@@ -1416,17 +1416,19 @@
                   "});",
                   "const events = pm.response.text().trim().split(\"\\n\").map((line) => JSON.parse(line));",
                   "const done = events[events.length - 1];",
-                  "pm.test(\"Text lines are followed by one done line\", () => {",
+                  "pm.test(\"One general line, then text lines and one done line\", () => {",
                   "  pm.expect(done.type, done.message).to.eql(\"done\");",
-                  "  events.slice(0, -1).forEach((e) => pm.expect(e.type).to.eql(\"text\"));",
+                  "  pm.expect(events[0].type).to.eql(\"general\");",
+                  "  events.slice(1, -1).forEach((e) => pm.expect(e.type).to.eql(\"text\"));",
                   "});",
                   "pm.test(\"Streamed text equals the saved assistant message\", () => {",
                   "  const text = events.filter((e) => e.type === \"text\").map((e) => e.text).join(\"\");",
                   "  pm.expect(done.message.role).to.eql(\"assistant\");",
                   "  pm.expect(done.message.content).to.eql(text);",
                   "});",
-                  "pm.test(\"Says that the answer was not found, without sources\", () => {",
-                  "  pm.expect(done.message.content).to.include(\"I couldn't find the answer to this in your uploaded documents.\");",
+                  "pm.test(\"Is marked as general knowledge, without sources\", () => {",
+                  "  pm.expect(done.message.isGeneral).to.eql(true);",
+                  "  pm.expect(done.message.content).to.include(\"Canberra\");",
                   "  pm.expect(done.message.sources).to.eql([]);",
                   "});",
                   "pm.test(\"Conversation is not linked to a document\", () => pm.expect(done.conversation.document).to.eql(null));",
@@ -1462,7 +1464,7 @@
                 "chat"
               ]
             },
-            "description": "Without `documentId`, all of the user's documents are searched. The question is not covered by them, so the AI must say so and not use general knowledge."
+            "description": "Without `documentId`, all of the user's documents are searched. The question is not covered by them, so Gemini answers from general knowledge: the first line is `{ \"type\": \"general\" }`, and the saved message has `isGeneral: true` and no sources."
           },
           "response": []
         },
@@ -4599,6 +4601,290 @@
               ]
             },
             "description": "- `message`: required, at most 1000 characters. Say what to learn, for how many days (at most 30) and how long per day.\n\nTakes about 10 to 20 seconds. Every call saves new tasks. Shares the limit of 30 AI calls per 15 minutes per user."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Voice Mode",
+      "description": "Turns a recorded question into text with Groq Whisper. The text is then sent to `POST /api/chat`, like a typed question.\n\nNeeds the login cookie and GROQ_API_KEY. It shares the limit of 30 AI calls per 15 minutes per user.",
+      "item": [
+        {
+          "name": "Transcribe audio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Success response format\", () => {",
+                  "  pm.expect(body._status).to.eql(true);",
+                  "  pm.expect(body.message).to.eql(\"Audio transcribed successfully\");",
+                  "  pm.expect(body._data).to.have.all.keys(\"text\");",
+                  "});",
+                  "pm.test(\"Returns the spoken text\", () => {",
+                  "  pm.expect(body._data.text).to.be.a(\"string\").that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "audio",
+                  "type": "file",
+                  "contentType": "audio/wav",
+                  "src": []
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/voice/transcribe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "voice",
+                "transcribe"
+              ]
+            },
+            "description": "Body: form-data with one recording in the `audio` field. WebM, MP4, OGG or WAV, maximum 10 MB (413 above that).\n\n**Before sending, choose your own recording of a short spoken question.** The project has no sample audio file, so without one this request returns 400. A silent recording returns 422.\n\nThe content type of the field is set to `audio/wav`. For another format, change it to `audio/webm`, `audio/mp4` or `audio/ogg`."
+          },
+          "response": []
+        },
+        {
+          "name": "Transcribe - no file 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"The recording is empty\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/voice/transcribe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "voice",
+                "transcribe"
+              ]
+            },
+            "description": "No body at all."
+          },
+          "response": []
+        },
+        {
+          "name": "Transcribe - wrong field name 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Upload failed. Send one recording in the \\\"audio\\\" field\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "contentType": "audio/wav",
+                  "src": [
+                    "/C:/Classes/milestone-project/DevMentor_AI/backend/postman/files/fake.pdf"
+                  ]
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/voice/transcribe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "voice",
+                "transcribe"
+              ]
+            },
+            "description": "The file is in a field called `file` instead of `audio`."
+          },
+          "response": []
+        },
+        {
+          "name": "Transcribe - text file 415",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 415\", () => pm.response.to.have.status(415));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"This audio format is not supported\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "audio",
+                  "type": "file",
+                  "contentType": "text/plain",
+                  "src": [
+                    "/C:/Classes/milestone-project/DevMentor_AI/backend/postman/files/not-a-pdf.txt"
+                  ]
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/voice/transcribe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "voice",
+                "transcribe"
+              ]
+            },
+            "description": "Uses `files/not-a-pdf.txt`. Rejected by its content type."
+          },
+          "response": []
+        },
+        {
+          "name": "Transcribe - fake audio 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"This recording could not be read. Please record it again\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "audio",
+                  "type": "file",
+                  "contentType": "audio/wav",
+                  "src": [
+                    "/C:/Classes/milestone-project/DevMentor_AI/backend/postman/files/fake.pdf"
+                  ]
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/voice/transcribe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "voice",
+                "transcribe"
+              ]
+            },
+            "description": "Sends `files/fake.pdf`, a text file, as `audio/wav`. It passes the content type check, and Groq then rejects it."
+          },
+          "response": []
+        },
+        {
+          "name": "Transcribe - no cookie 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error response format and message\", () => {",
+                  "  pm.expect(pm.response.json()).to.eql({",
+                  "    _status: false,",
+                  "    message: \"Please log in to continue\"",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/voice/transcribe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "voice",
+                "transcribe"
+              ]
+            },
+            "description": "The cookie jar is turned off for this request."
           },
           "response": []
         }

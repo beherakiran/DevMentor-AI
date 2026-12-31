@@ -18,6 +18,10 @@ const validateEnv = () => {
     );
   }
 
+  if (!process.env.GROQ_API_KEY) {
+    console.warn("GROQ_API_KEY is missing: Voice Mode will not work");
+  }
+
   const chunkSize = Number(process.env.CHUNK_SIZE ?? 2000);
   const chunkOverlap = Number(process.env.CHUNK_OVERLAP ?? 200);
   if (!(chunkOverlap >= 0 && chunkOverlap < chunkSize)) {

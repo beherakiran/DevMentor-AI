@@ -3,7 +3,6 @@ import { z } from "zod";
 export const MAX_PLAN_DAYS = 30;
 const MAX_TASKS = 90;
 
-// What the user sends to the API
 export const generateStudyPlanSchema = z.object({
   message: z
     .string("Message is required")
@@ -12,7 +11,6 @@ export const generateStudyPlanSchema = z.object({
     .max(1000, "Message must be at most 1000 characters"),
 });
 
-// Today's calendar date in India as YYYY-MM-DD, wherever the server runs
 export const getTodayInIndia = () =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
@@ -21,11 +19,9 @@ export const getTodayInIndia = () =>
     day: "2-digit",
   }).format(new Date());
 
-// MongoDB stores dates in UTC. Midnight UTC is 5:30 am in India, so the date is
-// the same in both. Midnight in India would be stored as the previous day.
 export const toDueDate = (date) => new Date(`${date}T00:00:00.000Z`);
 
-// "2026-01-31" + 1 day = "2026-02-01"
+
 export const addDays = (date, days) => {
   const result = toDueDate(date);
   result.setUTCDate(result.getUTCDate() + days);
@@ -34,8 +30,16 @@ export const addDays = (date, days) => {
 
 const text = (max) => z.string().trim().min(1).max(max);
 
-// What the AI sends to the createStudyTasks tool. If this check fails, nothing
-// is saved: the AI SDK sends the error back to Gemini so it can try again.
+export const searchDocumentsSchema = z.object({
+  topics: z
+    .array(text(100))
+    .min(1)
+    .max(4)
+    .describe(
+      "Specific topics of the learning goal, one per search. Always name the technology, like 'React hooks' and not 'hooks'",
+    ),
+});
+
 export const studyTasksSchema = (startDate) =>
   z
     .object({
@@ -43,7 +47,7 @@ export const studyTasksSchema = (startDate) =>
       durationDays: z.int().min(1).max(MAX_PLAN_DAYS),
       hoursPerDay: z.number().positive().max(16),
       summary: text(1500).describe(
-        "Two to four sentences for the user explaining how the plan fits their goal and progress",
+        "Two to four sentences for the user explaining how the plan fits their goal, and which parts use passages from their documents and which are general recommendations",
       ),
       tasks: z
         .array(
