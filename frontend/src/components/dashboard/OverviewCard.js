@@ -2,18 +2,16 @@ import Card from "@/components/ui/Card";
 import Skeleton from "@/components/ui/Skeleton";
 import { accents } from "./accents";
 
-const messages = {
-  error: "Could not be loaded",
-  unavailable: "Not available yet",
-};
-
 export default function OverviewCard({
   label,
   value,
+  note,
   status,
   icon: Icon,
   accent,
 }) {
+  const message = status === "error" ? "Could not be loaded" : note;
+
   return (
     <Card className="overflow-hidden">
       <div
@@ -33,8 +31,8 @@ export default function OverviewCard({
             {status === "ready" ? value : <span aria-hidden="true">–</span>}
           </p>
         )}
-        {messages[status] && (
-          <p className="mt-1 text-sm text-muted">{messages[status]}</p>
+        {message && (
+          <p className="mt-1 text-sm text-muted">{message}</p>
         )}
       </div>
     </Card>

@@ -17,6 +17,7 @@ export {
   Menu,
   MessageSquare,
   Mic,
+  Pencil,
   Plus,
   RotateCcw,
   SendHorizontal,

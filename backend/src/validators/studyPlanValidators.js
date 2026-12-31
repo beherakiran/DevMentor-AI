@@ -11,6 +11,32 @@ export const generateStudyPlanSchema = z.object({
     .max(1000, "Message must be at most 1000 characters"),
 });
 
+export const updateStudyTaskSchema = z
+  .object({
+    title: z
+      .string("Title must be text")
+      .trim()
+      .min(1, "Title is required")
+      .max(120, "Title must be at most 120 characters")
+      .optional(),
+    description: z
+      .string("Description must be text")
+      .trim()
+      .max(1100, "Description must be at most 1100 characters")
+      .optional(),
+    dueDate: z.iso
+      .date("Due date must be a valid date, as YYYY-MM-DD")
+      .transform((date) => toDueDate(date))
+      .optional(),
+    status: z
+      .enum(["pending", "completed"], "Status must be pending or completed")
+      .optional(),
+  })
+  .refine(
+    (changes) => Object.keys(changes).length > 0,
+    "Send a title, description, dueDate or status to change",
+  );
+
 export const getTodayInIndia = () =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",

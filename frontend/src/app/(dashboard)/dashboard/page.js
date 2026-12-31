@@ -1,7 +1,7 @@
-import Link from "next/link";
 import EmptyState from "@/components/dashboard/EmptyState";
 import OverviewSection from "@/components/dashboard/OverviewSection";
 import QuickActionCard from "@/components/dashboard/QuickActionCard";
+import StudyPlanPreview from "@/components/dashboard/StudyPlanPreview";
 import WelcomeSection from "@/components/dashboard/WelcomeSection";
 import {
   Activity,
@@ -9,9 +9,7 @@ import {
   FileText,
   Layers,
   ClipboardList,
-  CalendarDays,
 } from "@/components/icons";
-import { buttonStyles } from "@/components/ui/Button";
 
 export const metadata = { title: "Dashboard | DevMentor AI" };
 
@@ -95,20 +93,7 @@ export default function DashboardPage() {
           <h2 id="plan-title" className={sectionTitle}>
             Study Plan
           </h2>
-          <EmptyState
-            icon={CalendarDays}
-            accent="studyPlan"
-            title="No study plan to show yet"
-            description="A study plan breaks your goal into small daily tasks. Yours will be previewed here."
-            className="flex-1"
-          >
-            <Link
-              href="/study-plan"
-              className={`mt-5 ${buttonStyles()}`}
-            >
-              Go to Study Plan
-            </Link>
-          </EmptyState>
+          <StudyPlanPreview />
         </section>
       </div>
     </div>
