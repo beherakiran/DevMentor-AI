@@ -32,7 +32,14 @@ export const findSources = async ({ userId, documentId, question }) => {
         limit: CHUNKS_PER_QUESTION,
       },
     },
-    { $project: { document: 1, page: 1, text: 1 } },
+    {
+      $project: {
+        document: 1,
+        page: 1,
+        text: 1,
+        score: { $meta: "vectorSearchScore" },
+      },
+    },
   ]);
 
   const documents = await Document.find({
@@ -49,6 +56,7 @@ export const findSources = async ({ userId, documentId, question }) => {
       title: titles.get(String(chunk.document)),
       page: chunk.page,
       text: chunk.text,
+      score: chunk.score,
     }));
 };
 

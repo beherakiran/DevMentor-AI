@@ -7,6 +7,7 @@ export {
   CircleCheck,
   CircleQuestionMark,
   ClipboardList,
+  Clock,
   FileText,
   Info,
   Layers,

@@ -1,16 +1,16 @@
-import FeaturePlaceholder from "@/components/dashboard/FeaturePlaceholder";
-import { CalendarDays } from "@/components/icons";
+import PageHeading from "@/components/dashboard/PageHeading";
+import StudyPlanView from "@/components/study-plan/StudyPlanView";
 
 export const metadata = { title: "Study Plan | DevMentor AI" };
 
 export default function StudyPlanPage() {
   return (
-    <FeaturePlaceholder
-      title="Study Plan"
-      description="Organise your learning into manageable steps."
-      icon={CalendarDays}
-      accent="studyPlan"
-      comingNext="You will be able to create a study plan and track its tasks here."
-    />
+    <div className="space-y-6">
+      <PageHeading
+        title="Study Plan"
+        description="Organise your learning into manageable steps."
+      />
+      <StudyPlanView />
+    </div>
   );
 }
