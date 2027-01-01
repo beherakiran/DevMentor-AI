@@ -1,10 +1,9 @@
-import EmptyState from "@/components/dashboard/EmptyState";
 import OverviewSection from "@/components/dashboard/OverviewSection";
 import QuickActionCard from "@/components/dashboard/QuickActionCard";
+import RecentActivity from "@/components/dashboard/RecentActivity";
 import StudyPlanPreview from "@/components/dashboard/StudyPlanPreview";
 import WelcomeSection from "@/components/dashboard/WelcomeSection";
 import {
-  Activity,
   MessageSquare,
   FileText,
   Layers,
@@ -77,13 +76,7 @@ export default function DashboardPage() {
           <h2 id="activity-title" className={sectionTitle}>
             Learning Activity
           </h2>
-          <EmptyState
-            icon={Activity}
-            accent="documents"
-            title="No activity to show yet"
-            description="Your learning activity, such as chats, flashcards and quizzes, will appear here."
-            className="flex-1"
-          />
+          <RecentActivity />
         </section>
 
         <section
